@@ -916,6 +916,113 @@
           "anchors": ["collision_main"]
         }
       }
+    },
+    {
+      "file": "tower-parts.glb",
+      "source": "parts-tower.blend",
+      "generator": "pipeline/make_tower_kit.py",
+      "lightmap": true,
+      "slots": {
+        "tower_podium_corner": {
+          "variants": ["a"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        },
+        "tower_shop": {
+          "variants": ["a"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        },
+        "tower_lobby": {
+          "variants": ["a"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        },
+        "tower_glass": {
+          "variants": ["a", "b"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        },
+        "tower_louver": {
+          "variants": ["a", "b"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        },
+        "tower_technical": {
+          "variants": ["a", "b"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        },
+        "tower_corner": {
+          "variants": ["a", "b"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        },
+        "tower_terrace": {
+          "variants": ["a", "b", "c"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        },
+        "tower_roof": {
+          "variants": ["a"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        }
+      }
     }
   ],
   "scenes": [

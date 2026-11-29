@@ -1,7 +1,7 @@
 import { EMISSIVE_SCALE, clampEmissiveIntensity } from './lighting.mjs';
 
 export function kitGlowBoost(file, previewBoost = 1.1) {
-  if (file !== 'landmark-parts.glb') return previewBoost;
+  if (!['landmark-parts.glb', 'tower-parts.glb'].includes(file)) return previewBoost;
   return clampEmissiveIntensity('neon', (EMISSIVE_SCALE.neon.default * previewBoost) / 1.1);
 }
 

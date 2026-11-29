@@ -221,6 +221,7 @@ async function main() {
       ]),
     );
     applyLandmarkGlow(materialSets['landmark-parts.glb']?.glow, rows);
+    applyLandmarkGlow(materialSets['tower-parts.glb']?.glow, rows);
     const chosen = recipes[state.recipeId].variants;
     for (const card of cards) {
       const set = materialSets[card.kit];
