@@ -155,7 +155,11 @@
       "tower_technical": "Tầng kỹ thuật",
       "tower_corner": "Góc thân tháp",
       "tower_terrace": "Sân mái",
-      "tower_roof": "Tum và khung biển mái"
+      "tower_roof": "Tum và khung biển mái",
+      "tower_apartment": "Tầng chung cư có ban công",
+      "tower_office": "Tầng văn phòng băng kính",
+      "tower_garage": "Lối xuống hầm xe",
+      "tower_housing_roof": "Mái chung cư và văn phòng"
     },
     "variantNames": {
       "cart_a": "Xe bánh mì",
@@ -166,7 +170,9 @@
       "tower_corner_b": "Góc bo",
       "tower_terrace_a": "Ô sân mái",
       "tower_terrace_b": "Mép sân có lan can",
-      "tower_terrace_c": "Góc sân có lan can"
+      "tower_terrace_c": "Góc sân có lan can",
+      "tower_housing_roof_a": "Bồn nước và điều hoà",
+      "tower_housing_roof_b": "Sân phơi"
     },
     "all": "Tất cả",
     "count": "món",

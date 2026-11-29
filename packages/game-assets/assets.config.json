@@ -1021,6 +1021,50 @@
             "distance": 48,
             "maxTriangles": 500
           }
+        },
+        "tower_apartment": {
+          "variants": ["a", "b"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        },
+        "tower_office": {
+          "variants": ["a", "b"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        },
+        "tower_garage": {
+          "variants": ["a"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
+        },
+        "tower_housing_roof": {
+          "variants": ["a", "b"],
+          "maxTriangles": 1400,
+          "size": [4.01, 4.01, 4.01],
+          "anchors": ["collision_main"],
+          "lod": {
+            "suffix": "low",
+            "distance": 48,
+            "maxTriangles": 500
+          }
         }
       }
     }

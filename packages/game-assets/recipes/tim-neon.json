@@ -131,7 +131,11 @@
     "tower_technical": "a",
     "tower_corner": "a",
     "tower_terrace": "a",
-    "tower_roof": "a"
+    "tower_roof": "a",
+    "tower_apartment": "a",
+    "tower_office": "a",
+    "tower_garage": "a",
+    "tower_housing_roof": "a"
   },
   "layout": {
     "cells": [4, 3],

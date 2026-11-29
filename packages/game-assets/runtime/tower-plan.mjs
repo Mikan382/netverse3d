@@ -1,5 +1,31 @@
 const GRID = 4;
-const FACADES = new Set(['glass', 'louver', 'technical']);
+const FACADES = new Set(['glass', 'louver', 'technical', 'apartment', 'office']);
+
+export const MIDRISE_EXAMPLES = [
+  {
+    origin: [-24, 0, 0],
+    podium: { width: 3, depth: 3, floors: 1, garage: true },
+    towers: [{ x: 0, z: 0, width: 3, depth: 3, floors: 5, facade: 'apartment', roof: 'laundry' }],
+    litRatio: 0.4,
+    palette: 'cam-retro',
+  },
+  {
+    origin: [0, 0, 0],
+    podium: { width: 4, depth: 3, floors: 1, garage: true },
+    towers: [{ x: 0, z: 0, width: 4, depth: 3, floors: 8, facade: 'office', roof: 'equipment' }],
+    litRatio: 0.5,
+    palette: 'bien-sau',
+  },
+  {
+    origin: [24, 0, 0],
+    podium: { width: 3, depth: 4, floors: 1, garage: true },
+    towers: [
+      { x: 0, z: 0, width: 3, depth: 4, floors: 11, facade: 'apartment', roof: 'equipment' },
+    ],
+    litRatio: 0.33,
+    palette: 'tim-neon',
+  },
+];
 
 export const TOWER_EXAMPLES = [
   {
@@ -35,6 +61,9 @@ function validateRecipe({ podium, towers, origin, litRatio }) {
   integer(podium.width, 3, 12, 'podium.width');
   integer(podium.depth, 3, 12, 'podium.depth');
   integer(podium.floors, 1, 6, 'podium.floors');
+  if (podium.garage !== undefined && typeof podium.garage !== 'boolean') {
+    throw new Error('podium.garage must be a boolean');
+  }
   if (!Array.isArray(origin) || origin.length !== 3 || !origin.every(Number.isFinite)) {
     throw new Error('origin must contain three finite coordinates');
   }
@@ -50,6 +79,9 @@ function validateRecipe({ podium, towers, origin, litRatio }) {
     if (!['square', 'rounded'].includes(tower.corner ?? 'square'))
       throw new Error('Unknown tower corner');
     if (!FACADES.has(tower.facade)) throw new Error('Unknown tower facade');
+    if (!['frame', 'equipment', 'laundry'].includes(tower.roof ?? 'frame')) {
+      throw new Error('Unknown tower roof');
+    }
   }
   if (towers.length === 2) {
     const [a, b] = towers;
@@ -101,7 +133,9 @@ export function towerPlan({ podium, towers, origin = [0, 0, 0], litRatio = 0.33 
       const slot = corner
         ? 'podium_corner'
         : level === 0 && x === 1 && z === 0
-          ? 'lobby'
+          ? podium.garage
+            ? 'garage'
+            : 'lobby'
           : level === 0
             ? 'shop'
             : 'glass';
@@ -127,7 +161,7 @@ export function towerPlan({ podium, towers, origin = [0, 0, 0], litRatio = 0.33 
           ? 'corner'
           : level % 8 === 7
             ? 'technical'
-            : level % 5 === 4
+            : level % 5 === 4 && ['glass', 'louver', 'technical'].includes(tower.facade)
               ? 'louver'
               : tower.facade;
         const suffix = corner
@@ -140,8 +174,14 @@ export function towerPlan({ podium, towers, origin = [0, 0, 0], litRatio = 0.33 
     }
     for (let x = 0; x < tower.width; x += 1) {
       for (let z = 0; z < tower.depth; z += 1) {
+        const roof =
+          tower.roof === 'laundry'
+            ? 'tower_housing_roof_b'
+            : tower.roof === 'equipment'
+              ? 'tower_housing_roof_a'
+              : 'tower_roof_a';
         const [part, quarter] =
-          x === 1 && z === 1 ? ['tower_roof_a', 0] : terraceAt(x, z, tower.width, tower.depth);
+          x === 1 && z === 1 ? [roof, 0] : terraceAt(x, z, tower.width, tower.depth);
         place(part, tower.x + x, podium.floors + tower.floors, tower.z + z, quarter);
       }
     }

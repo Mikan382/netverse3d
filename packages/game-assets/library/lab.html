@@ -325,7 +325,7 @@
         vacancyNoticeMaterial,
       } from '../runtime/alley-look.mjs';
       import { applyLighting, lightingFor } from '../runtime/lighting.mjs';
-      import { TOWER_EXAMPLES, towerPlan } from '../runtime/tower-plan.mjs';
+      import { TOWER_EXAMPLES, MIDRISE_EXAMPLES, towerPlan } from '../runtime/tower-plan.mjs';
       import { PARK_EXHIBIT } from '../runtime/park-look.mjs';
       import { kitAnchors, paletteRows } from '../runtime/shop-look.mjs';
       import { kitLightmap, previewKitFiles, shopMaterials } from '../runtime/three-shop.mjs';
@@ -335,6 +335,12 @@
       const $ = (id) => document.getElementById(id);
       const UP = new THREE.Vector3(0, 1, 0);
       const SETS = {
+        'Ba toà nhà tầm trung': [
+          ...MIDRISE_EXAMPLES.flatMap((recipe) =>
+            towerPlan(recipe).map((placement) => [...placement, recipe.palette]),
+          ),
+          ['player', [-12, 0, -4], 0],
+        ],
         ...Object.fromEntries(
           ['Tháp 20 tầng trên đế 3 tầng', 'Hai tháp chung khối đế', 'Tháp góc bo'].map(
             (name, index) => [
@@ -939,7 +945,18 @@
           ]),
         );
         applyLandmarkGlow(materialSets['landmark-parts.glb']?.glow, rows);
-        applyLandmarkGlow(materialSets['tower-parts.glb']?.glow, rows);
+        for (const recipe of MIDRISE_EXAMPLES) {
+          const set = shopMaterials(THREE, recipes[recipe.palette], rows, {
+            glowBoost: kitGlowBoost('tower-parts.glb', state.glow),
+            lightmap: kitLightmap(kits['tower-parts.glb'].scene),
+            lightmapIntensity: state.ao ? 1 : 0,
+            legends,
+          });
+          materialSets['tower-parts.glb:' + recipe.palette] = set;
+        }
+        for (const [key, set] of Object.entries(materialSets)) {
+          if (key.startsWith('tower-parts.glb')) applyLandmarkGlow(set.glow, rows);
+        }
         materials = Object.values(materialSets)[0];
         display = materials.display;
         decal = materials.decal;
@@ -948,7 +965,7 @@
         });
       }
 
-      function partClone(name) {
+      function partClone(name, palette) {
         if (name === 'player') {
           actor.scene.position.set(0, 0, 0);
           actor.scene.rotation.set(0, 0, 0);
@@ -957,7 +974,7 @@
         for (const [file, gltf] of Object.entries(kits)) {
           const source = gltf.scene.getObjectByName(name);
           if (!source) continue;
-          const set = materialSets[file];
+          const set = materialSets[palette ? file + ':' + palette : file] ?? materialSets[file];
           const clone = source.clone(true);
           clone.traverse((mesh) => {
             if (!mesh.isMesh) return;
@@ -1075,13 +1092,13 @@
         lampLooks = [];
         disposeGroup(stageGroup);
         stageGroup.rotation.y = 0;
-        for (const [name, position, yaw] of placements()) {
-          const model = partClone(name);
+        for (const [name, position, yaw, palette] of placements()) {
+          const model = partClone(name, palette);
           const lod = state.selection.kind === 'set' ? slotOf[name]?.spec.lod : null;
           const clone = lod ? new THREE.LOD() : model;
           if (lod) {
             clone.addLevel(model, 0);
-            clone.addLevel(partClone(`${name}_${lod.suffix}`), lod.distance, 0.05);
+            clone.addLevel(partClone(`${name}_${lod.suffix}`, palette), lod.distance, 0.05);
           }
           clone.position.set(...position);
           clone.rotation.y = yaw;
@@ -1221,7 +1238,7 @@
         glow: (v) => {
           state.glow = v;
           for (const [file, set] of Object.entries(materialSets))
-            set.glow.color.setScalar(kitGlowBoost(file, v));
+            set.glow.color.setScalar(kitGlowBoost(file.split(':')[0], v));
         },
         bloomStrength: (v) => lightingHandle.update({ bloom: { strength: v } }),
         bloomThreshold: (v) => lightingHandle.update({ bloom: { threshold: v } }),

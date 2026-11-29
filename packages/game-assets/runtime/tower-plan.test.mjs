@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { TOWER_EXAMPLES, towerPlan } from './tower-plan.mjs';
+import { MIDRISE_EXAMPLES, TOWER_EXAMPLES, towerPlan } from './tower-plan.mjs';
 
 test('ba toà dùng cùng bộ module, tháp cao 20 tầng trên đế 3 tầng', () => {
   assert.equal(TOWER_EXAMPLES.length, 3);
@@ -87,4 +87,28 @@ test('mọi module trong ba toà có biến thể và bản LOD được đăng 
     assert.ok(spec.lod.maxTriangles < spec.maxTriangles);
     assert.equal(spec.lod.distance, 48);
   }
+});
+
+test('ba nhà tầm trung dùng cùng hàm lắp, cao 6, 9 và 12 tầng với ba bộ màu', () => {
+  assert.deepEqual(
+    MIDRISE_EXAMPLES.map(({ podium, towers }) => podium.floors + towers[0].floors),
+    [6, 9, 12],
+  );
+  assert.equal(new Set(MIDRISE_EXAMPLES.map(({ palette }) => palette)).size, 3);
+  for (const recipe of MIDRISE_EXAMPLES) {
+    const plan = towerPlan(recipe);
+    assert.equal(plan.filter(([part]) => part === 'tower_garage_a').length, 1);
+    assert.equal(plan.filter(([part]) => part.startsWith('tower_housing_roof_')).length, 1);
+    assert.ok(plan.some(([part]) => part.startsWith(`tower_${recipe.towers[0].facade}_`)));
+    assert.equal(new Set(plan.map(([, position]) => position.join(','))).size, plan.length);
+  }
+  assert.throws(() =>
+    towerPlan({ ...TOWER_EXAMPLES[0], podium: { ...TOWER_EXAMPLES[0].podium, garage: 'yes' } }),
+  );
+  assert.throws(() =>
+    towerPlan({
+      ...TOWER_EXAMPLES[0],
+      towers: [{ ...TOWER_EXAMPLES[0].towers[0], roof: 'invalid' }],
+    }),
+  );
 });

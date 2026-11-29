@@ -6,6 +6,7 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hero_kit import MATERIAL_ORDER, anchor, bake_isolated, finish_hero
 from hero_towers import build_tower_parts
+from hero_tower_housing import build_housing_parts
 
 
 def main():
@@ -18,7 +19,7 @@ def main():
     for material in materials:
         material.use_nodes = True
     built = {part.name: finish_hero(part, scene.collection, materials)
-             for part in build_tower_parts()}
+             for part in (*build_tower_parts(), *build_housing_parts())}
     for name, ob in built.items():
         height = 1.1 if 'terrace' in name else 4
         anchor(ob, 'collision_main', scene.collection, (0, 0, height / 2), (2, 2, height / 2))
