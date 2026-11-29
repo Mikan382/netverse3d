@@ -132,7 +132,10 @@
     "tower_apartment": "a",
     "tower_office": "a",
     "tower_garage": "a",
-    "tower_housing_roof": "a"
+    "tower_housing_roof": "a",
+    "probe_gray": "a",
+    "probe_chrome": "a",
+    "probe_ground": "a"
   },
   "layout": {
     "cells": [3, 4],
