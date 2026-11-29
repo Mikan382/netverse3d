@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { SIDEWALK_TOP, STREET_CELL } from '../runtime/street-look.mjs';
+import { TOWER_EXAMPLES, towerPlan } from '../runtime/tower-plan.mjs';
 import {
   connectedComponents,
   coplanarOverlaps,
@@ -37,8 +38,10 @@ function labSets(html) {
     'PARK_EXHIBIT',
     'VACANT_PLOT_EXHIBIT',
     'ALLEY_PROPS_EXHIBIT',
+    'TOWER_EXAMPLES',
+    'towerPlan',
     `return ${match[1]}`,
-  )([], [], []);
+  )([], [], [], TOWER_EXAMPLES, towerPlan);
 }
 
 function triangleBounds(triangles) {

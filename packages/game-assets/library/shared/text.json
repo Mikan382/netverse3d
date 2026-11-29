@@ -44,7 +44,8 @@
       "park-parts.glb": "Công viên và quảng trường",
       "landmark-parts.glb": "Hai tháp điểm nhấn",
       "alley-parts.glb": "Đồ hẻm",
-      "road-parts.glb": "Đường lớn"
+      "road-parts.glb": "Đường lớn",
+      "tower-parts.glb": "Module toà nhà"
     },
     "slots": {
       "lane": "Làn đường lớn",
@@ -145,13 +146,27 @@
       "crescent_shaft": "Thân tháp Vành Mây",
       "crescent_podium": "Chân tháp Vành Mây",
       "bundled_shaft": "Thân tháp Nhịp Trời",
-      "bundled_podium": "Chân tháp Nhịp Trời"
+      "bundled_podium": "Chân tháp Nhịp Trời",
+      "tower_podium_corner": "Góc khối đế",
+      "tower_lobby": "Sảnh khối đế",
+      "tower_shop": "Cửa hàng khối đế",
+      "tower_glass": "Tầng kính",
+      "tower_louver": "Tầng có lam",
+      "tower_technical": "Tầng kỹ thuật",
+      "tower_corner": "Góc thân tháp",
+      "tower_terrace": "Sân mái",
+      "tower_roof": "Tum và khung biển mái"
     },
     "variantNames": {
       "cart_a": "Xe bánh mì",
       "cart_b": "Xe nước",
       "stool_a": "Ghế đẩu nhựa vuông",
-      "stool_b": "Ghế nhựa tựa lưng"
+      "stool_b": "Ghế nhựa tựa lưng",
+      "tower_corner_a": "Góc vuông",
+      "tower_corner_b": "Góc bo",
+      "tower_terrace_a": "Ô sân mái",
+      "tower_terrace_b": "Mép sân có lan can",
+      "tower_terrace_c": "Góc sân có lan can"
     },
     "all": "Tất cả",
     "count": "món",

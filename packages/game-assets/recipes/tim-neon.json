@@ -122,7 +122,16 @@
     "junction": "a",
     "crossing": "a",
     "kerb_corner": "a",
-    "island": "a"
+    "island": "a",
+    "tower_podium_corner": "a",
+    "tower_shop": "a",
+    "tower_lobby": "a",
+    "tower_glass": "a",
+    "tower_louver": "a",
+    "tower_technical": "a",
+    "tower_corner": "a",
+    "tower_terrace": "a",
+    "tower_roof": "a"
   },
   "layout": {
     "cells": [4, 3],

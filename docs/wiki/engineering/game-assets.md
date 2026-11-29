@@ -79,6 +79,14 @@ Thêm cờ `--preview` để bỏ bước nướng AO khi đang tìm dáng một
 
 Để mỗi tiệm có bản sắc riêng (REQ-040), bàn máy và phòng không còn là một khối. Chúng ghép từ các món rời khai trong `kits` của `assets.config.json`, và mọi món đổi màu qua một bộ màu chung thay vì mang màu riêng.
 
+### Module toà nhà
+
+Bộ `tower-parts.glb` sinh từ `pipeline/make_tower_kit.py` và `hero_towers.py`, nguồn trung gian `source/parts-tower.blend`. Module rộng, sâu và cao theo bước 4 m. Sảnh, cửa hàng và góc đế lắp dưới các tầng kính, tầng lam, tầng kỹ thuật và góc vuông hoặc bo; sân mái có ô trong, mép và góc lan can, tum có khung biển và đèn báo không. Tất cả dùng bộ màu chung, AO nướng và hộp `collision_main`.
+
+`towerPlan({ podium, towers, origin, litRatio })` trong `runtime/tower-plan.mjs` sinh cùng định dạng placement với `buildShop`. Gốc `origin` nằm tại tâm ô đầu tiên ở chân đế. Kích thước đế, vị trí và kích thước thân tháp tính bằng ô 4 m; số tầng thân tính riêng với tầng đế. Hàm từ chối tháp vượt đế hoặc chồng nhau. `litRatio` từ 0 đến 1 chọn biến thể cửa sáng bằng vị trí và tầng, giữ kết quả ổn định qua các lần lắp. Cửa sáng dùng hàng `screen` với thang phát sáng cửa sổ của `lighting.mjs`.
+
+Ba bộ ghép trong lab là “Tháp 20 tầng trên đế 3 tầng”, “Hai tháp chung khối đế” và “Tháp góc bo”, có nhà ống và nhân vật để so tỉ lệ. Mỗi module có bản `_low` chuyển ở 48 m theo LOD hiện có của lab. Khối xám đã được An chốt tỉ lệ ngày 29/11/2026, trước bước chi tiết. Bộ này là nền dùng chung cho các toà chung cư và văn phòng của #252.
+
 ### Ô đồ và biến thể
 
 Mỗi `kit` có một tệp gốc, một tệp xuất và danh sách ô đồ `slots`. Mỗi ô khai `variants`, `maxTriangles`, `size`, và tuỳ chọn `anchors`, `grid`. Đối tượng trong Blender đặt tên `<ô>_<biến thể>`, ví dụ `chair_a`. Thêm biến thể `b` là thêm đối tượng `chair_b` và thêm `"b"` vào `variants`. Mọi biến thể của một ô phải nằm gọn trong `size` (rộng, cao, sâu, tính bằng mét) để đổi món không làm vỡ bố cục.

@@ -325,6 +325,7 @@
         vacancyNoticeMaterial,
       } from '../runtime/alley-look.mjs';
       import { applyLighting, lightingFor } from '../runtime/lighting.mjs';
+      import { TOWER_EXAMPLES, towerPlan } from '../runtime/tower-plan.mjs';
       import { PARK_EXHIBIT } from '../runtime/park-look.mjs';
       import { kitAnchors, paletteRows } from '../runtime/shop-look.mjs';
       import { kitLightmap, previewKitFiles, shopMaterials } from '../runtime/three-shop.mjs';
@@ -334,6 +335,21 @@
       const $ = (id) => document.getElementById(id);
       const UP = new THREE.Vector3(0, 1, 0);
       const SETS = {
+        ...Object.fromEntries(
+          ['Tháp 20 tầng trên đế 3 tầng', 'Hai tháp chung khối đế', 'Tháp góc bo'].map(
+            (name, index) => [
+              name,
+              [
+                ...towerPlan(TOWER_EXAMPLES[index]),
+                ['shopfront_a', [-8, 0, 4], 0],
+                ['storey_a', [-8, 3.8, 4], 0],
+                ['storey_b', [-8, 7.6, 4], 0],
+                ['roof_a', [-8, 11.4, 4], 0],
+                ['player', [-5, 0, -4], 0],
+              ],
+            ],
+          ),
+        ),
         'Góc tường': [
           ['corner_a', [0, 0, 0], 0],
           ['wall_a', [2, 0, 0], 0],
@@ -762,7 +778,11 @@
         new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }),
       );
       composer.addPass(new RenderPass(scene, camera));
-      const studioPreset = lightingFor('studio');
+      const studioPreset = lightingFor(
+        new URLSearchParams(location.search).get('lighting') === 'street-night'
+          ? 'street-night'
+          : 'studio',
+      );
       const bloom = new UnrealBloomPass(
         new THREE.Vector2(1, 1),
         studioPreset.bloom.strength,
@@ -919,6 +939,7 @@
           ]),
         );
         applyLandmarkGlow(materialSets['landmark-parts.glb']?.glow, rows);
+        applyLandmarkGlow(materialSets['tower-parts.glb']?.glow, rows);
         materials = Object.values(materialSets)[0];
         display = materials.display;
         decal = materials.decal;
@@ -1163,6 +1184,7 @@
               'park-parts.glb': park,
               'alley-parts.glb': alley,
               'landmark-parts.glb': landmark,
+              'tower-parts.glb': landmark,
             }[info.kit] ?? lounge;
           list.append(button);
         }
