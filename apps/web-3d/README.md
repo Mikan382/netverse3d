@@ -19,6 +19,21 @@ pnpm --filter @netverse/web-3d test
 
 Test khói chỉ chạy khi mô hình là tệp thật; trên máy chưa `git lfs pull` hoặc trên CI chưa tải LFS thì ca đó được ghi là bỏ qua, không phải xanh.
 
+## Cài Netverse trên thiết bị
+
+- Mở bản web qua HTTPS hoặc dùng `pnpm --filter @netverse/web-3d build` rồi `preview` trên `localhost` để thử trên máy phát triển.
+- Trên Android, chọn **Cài ứng dụng** khi Chrome cung cấp nút này, hoặc dùng mục cài đặt ứng dụng trong menu trình duyệt. Trên iPhone, dùng Safari, chọn **Chia sẻ** rồi **Thêm vào MH chính**.
+- Biểu tượng mở thẳng trang game. Khi thấy **Cập nhật ứng dụng**, chọn nút này để tải bản mới. Phiên đăng nhập trong cùng cửa sổ được khôi phục sau khi tải lại.
+- Nếu mở game khi mất mạng, ứng dụng hiện trang thử lại. Game cần kết nối để tải cảnh và dùng dịch vụ. Service worker chỉ theo dõi điều hướng trang chính và không lưu dữ liệu API hay mô hình game.
+
+## Tài khoản
+
+Nút **Đăng nhập** trong tiệm mở các bước đăng ký, xác minh email, đăng nhập và đặt lại mật khẩu. Khi tải lại cùng tab, ứng dụng khôi phục phiên qua Identity. Refresh token chỉ lưu trong bộ nhớ phiên của tab, còn access token chỉ giữ trong bộ nhớ để gọi API. Đăng xuất dọn phiên trên trình duyệt và yêu cầu Identity thu hồi phiên.
+
+Các yêu cầu tài khoản dùng `/api/identity/v1` qua gateway. Khi chạy `pnpm dev`, Next.js chuyển đường dẫn này tới gateway Compose ở `http://127.0.0.1:58080`. Nếu gateway dùng cổng khác, truyền `GATEWAY_PORT` vào tiến trình dev. Xem [kịch bản chạy thử stack](../../docs/runbooks/stack-smoke.md) để bật Identity và nhận mã xác minh ở môi trường dev.
+
+Sau khi đăng nhập, nút **Thông báo** mở hộp thư của tài khoản. Người chơi có thể đánh dấu từng tin hoặc tất cả là đã đọc. Giao diện đồng bộ số chưa đọc qua `/api/notification/v1/inbox` mỗi 30 giây khi tab hiển thị, và tải danh sách khi mở hộp thư. Ở dev, các yêu cầu thông báo cũng đi qua gateway Compose.
+
 Tham số trên URL: `?shop=<id>` chọn tiệm mẫu, `?quality=low|medium|high` ép mức chất lượng, `?probe=context-loss` giả lập mất ngữ cảnh WebGL để kiểm khôi phục.
 
 ## Điều khiển

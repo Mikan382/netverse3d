@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Provider, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { detectQuality } from '../src/scene/quality.ts';
 import { createShopScene, loadShopAssets, type ShopScene } from '../src/scene/shop-scene.ts';
 import {
@@ -11,18 +11,28 @@ import {
   isQualityLevel,
   nearbySeatChanged,
   qualityRequested,
+  rentalConfirmationCancelled,
+  rentalConfirmationRequested,
+  seatLeaveRequested,
   recipeRequested,
   recipesLoaded,
   sceneChanged,
   seatingChanged,
+  sessionChanged,
+  sessionEnded,
   useRequested,
   statsReported,
 } from '../src/state/shop-slice.ts';
-import { createAppStore, type RootState } from '../src/state/store.ts';
+import type { createAppStore, RootState } from '../src/state/store.ts';
 import type { Seat } from '../src/game/seats.ts';
 import { createRoomSession, type RoomSession } from '../src/net/room-session.ts';
+import { connectSeatRequests } from '../src/game/seat-requests.ts';
 import Hud from '../src/ui/hud.tsx';
+import Notices from '../src/ui/notices.tsx';
+import RecoveryOverlay from '../src/ui/recovery-overlay.tsx';
 import SeatPrompt from '../src/ui/seat-prompt.tsx';
+import SeatDesktop from '../src/ui/seat-desktop.tsx';
+import { applyInterfaceTheme, readThemePalette } from '../src/ui/interface-theme.ts';
 import { vi } from '../src/ui/text/vi.ts';
 import styles from './shop-view.module.css';
 
@@ -32,8 +42,14 @@ const ROOM_MODE = process.env.NEXT_PUBLIC_ROOM;
 
 async function connectRoom(seats: readonly Seat[]) {
   if (ROOM_MODE !== 'fake') return null;
+  const requestedSeconds = Number(new URLSearchParams(window.location.search).get('session'));
+  const sessionSeconds =
+    Number.isSafeInteger(requestedSeconds) && requestedSeconds > 0 ? requestedSeconds : undefined;
   const { createFakeRoom } = await import('../dev/fake-room.ts');
-  return createFakeRoom(seats.map(({ seatId, footprint }) => ({ seatId, footprint }))).connect();
+  return createFakeRoom(
+    seats.map(({ seatId, footprint }) => ({ seatId, footprint })),
+    sessionSeconds === undefined ? {} : { sessionSeconds },
+  ).createConnection();
 }
 
 function guestTicket(): string {
@@ -46,9 +62,21 @@ function pickRecipe(ids: string[], requested: string | null): string {
   return ids[0] ?? DEFAULT_RECIPE;
 }
 
-function ShopStage({ app }: { app: ReturnType<typeof createAppStore> }) {
+export default function ShopView({ app }: { app: ReturnType<typeof createAppStore> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scene = useSelector((state: RootState) => state.shop.scene);
+  const nearbySeat = useSelector((state: RootState) => state.shop.nearbySeat);
+  const seating = useSelector((state: RootState) => state.shop.seating);
+  const recipes = useSelector((state: RootState) => state.shop.recipes);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const computed = getComputedStyle(root);
+    const palette = readThemePalette((name) => computed.getPropertyValue(name));
+    const accent = recipes.find((recipe) => recipe.id === scene.recipeId)?.accent ?? null;
+    return applyInterfaceTheme(root, { quality: scene.quality, accent }, palette);
+  }, [scene.quality, scene.recipeId, recipes]);
+  const [lightingId, setLightingId] = useState('');
 
   useEffect(() => {
     const { store, listener } = app;
@@ -62,6 +90,7 @@ function ShopStage({ app }: { app: ReturnType<typeof createAppStore> }) {
       const turn = roomTurn;
       session?.close();
       session = null;
+      store.dispatch(rentalConfirmationCancelled());
       store.dispatch(seatingChanged(NO_ROOM));
       shop?.setSeating(null, []);
       if (!shop) return;
@@ -77,7 +106,17 @@ function ShopStage({ app }: { app: ReturnType<typeof createAppStore> }) {
         shopId: store.getState().shop.scene.recipeId,
         ticket,
         onChange: (view) => {
-          store.dispatch(seatingChanged({ ...view, available: true, taken: [...view.taken] }));
+          store.dispatch(
+            seatingChanged({
+              available: true,
+              seated: view.seated,
+              taken: [...view.taken],
+              denied: view.denied,
+              error: view.error,
+            }),
+          );
+          store.dispatch(sessionChanged(view.session));
+          if (view.ended) store.dispatch(sessionEnded(view.ended.reason));
           shop?.setSeating(view.seated, view.taken);
         },
       });
@@ -87,6 +126,7 @@ function ShopStage({ app }: { app: ReturnType<typeof createAppStore> }) {
       effect: (action) => {
         const before = store.getState().shop.scene.recipeId;
         shop?.setRecipe(action.payload);
+        setLightingId(shop?.lightingPresetId() ?? '');
         if (store.getState().shop.scene.recipeId === before) return;
         openRoom().catch((reason: unknown) => {
           store.dispatch(errorRaised(reason instanceof Error ? reason.message : String(reason)));
@@ -97,6 +137,7 @@ function ShopStage({ app }: { app: ReturnType<typeof createAppStore> }) {
       actionCreator: useRequested,
       effect: () => shop?.use(),
     });
+    const stopSeatRequests = connectSeatRequests(listener, () => session);
     const stopQuality = listener.startListening({
       actionCreator: qualityRequested,
       effect: (action) => shop?.setQuality(action.payload),
@@ -107,7 +148,13 @@ function ShopStage({ app }: { app: ReturnType<typeof createAppStore> }) {
         const canvas = canvasRef.current;
         if (cancelled || !canvas) return;
         store.dispatch(
-          recipesLoaded(assets.ids.map((id) => ({ id, name: assets.recipes[id]?.name ?? id }))),
+          recipesLoaded(
+            assets.ids.map((id) => ({
+              id,
+              name: assets.recipes[id]?.name ?? id,
+              accent: assets.recipes[id]?.palette.accent?.[0],
+            })),
+          ),
         );
         const params = new URLSearchParams(window.location.search);
         shop = createShopScene({
@@ -119,9 +166,12 @@ function ShopStage({ app }: { app: ReturnType<typeof createAppStore> }) {
           onState: (state) => store.dispatch(sceneChanged(state)),
           onError: (message) => store.dispatch(errorRaised(message)),
           onNearbySeat: (seatId) => store.dispatch(nearbySeatChanged(seatId)),
-          onSeatRequest: (seatId, from) => session?.requestSeat(seatId, from),
-          onLeaveRequest: () => session?.leaveSeat(),
+          onSeatRequest: (seatId, from) => {
+            if (session) store.dispatch(rentalConfirmationRequested({ seatId, from }));
+          },
+          onLeaveRequest: () => store.dispatch(seatLeaveRequested()),
         });
+        setLightingId(shop.lightingPresetId());
         const requested = params.get('quality');
         shop.setQuality(
           isQualityLevel(requested)
@@ -146,6 +196,7 @@ function ShopStage({ app }: { app: ReturnType<typeof createAppStore> }) {
       stopRecipe();
       stopQuality();
       stopUse();
+      stopSeatRequests();
       roomTurn += 1;
       session?.close();
       session = null;
@@ -161,23 +212,24 @@ function ShopStage({ app }: { app: ReturnType<typeof createAppStore> }) {
       data-ready={String(scene.ready)}
       data-face={String(scene.face)}
       data-recipe={scene.recipeId}
+      data-nearby-seat={nearbySeat ?? ''}
+      data-room-available={String(seating.available)}
+      data-session-seat={seating.seated ?? ''}
+      data-seat-ready={String(scene.seatReady)}
+      data-lighting={lightingId}
       data-rebuilds={scene.rebuilds}
       data-frames={scene.frames}
       data-restored={String(scene.restored)}
       data-quality={scene.quality}
     >
       <canvas id="gl" className={styles.canvas} ref={canvasRef} aria-label={vi.app.stageLabel} />
-      <Hud />
+      <div className={styles.corner}>
+        <Hud />
+        <SeatDesktop />
+        <Notices />
+      </div>
       <SeatPrompt />
+      <RecoveryOverlay />
     </div>
-  );
-}
-
-export default function ShopView() {
-  const [app] = useState(() => createAppStore());
-  return (
-    <Provider store={app.store}>
-      <ShopStage app={app} />
-    </Provider>
   );
 }

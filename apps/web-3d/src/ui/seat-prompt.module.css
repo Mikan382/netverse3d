@@ -1,65 +1,74 @@
 .prompt {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--space-3) * 4);
-  transform: translateX(-50%);
+  bottom: calc(var(--ui-space-3) * 4);
+  z-index: var(--ui-layer-world);
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-2);
-  font-size: var(--text-sm);
+  gap: var(--ui-space-2);
+  transform: translateX(-50%);
   white-space: nowrap;
   pointer-events: none;
   user-select: none;
 }
 
-.denied {
-  color: var(--warn);
+.overlay {
+  pointer-events: auto;
 }
 
-.hint {
+.dialog {
+  width: min(100%, 420px);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ui-space-2);
+  margin-top: var(--ui-space-2);
+}
+
+.session {
+  position: absolute;
+  right: var(--ui-space-3);
+  bottom: var(--ui-space-3);
+  z-index: var(--ui-layer-hud);
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--ui-space-3);
+  max-width: calc(100% - var(--ui-space-6));
+  pointer-events: auto;
 }
 
-.key {
-  min-width: calc(var(--space-3) * 2);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--cyan);
-  border-radius: var(--radius-1);
-  color: var(--cyan);
-  font-family: var(--font);
-  font-weight: 600;
-  text-align: center;
+.sessionDetails {
+  display: grid;
+  gap: var(--ui-space-1);
+}
+
+.timer,
+.timerWarning {
+  white-space: nowrap;
 }
 
 .button {
   display: none;
-  min-height: calc(var(--space-3) * 4 - var(--space-1));
-  padding: var(--space-2) var(--space-3);
-  background: var(--control);
-  border: 1px solid var(--violet);
-  border-radius: var(--radius-1);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: var(--text-sm);
-  font-weight: 600;
   pointer-events: auto;
-  touch-action: manipulation;
 }
 
 @media (any-pointer: coarse) {
   .button {
-    display: block;
+    display: inline-flex;
   }
 }
 
 @media (pointer: coarse) {
   .hint {
     display: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .session {
+    left: var(--ui-space-3);
+    bottom: calc(44px + var(--ui-space-2) + var(--ui-space-3));
   }
 }

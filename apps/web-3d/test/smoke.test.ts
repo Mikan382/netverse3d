@@ -1,72 +1,48 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import {
   closeSync,
   createReadStream,
   existsSync,
-  mkdtempSync,
+  mkdirSync,
   openSync,
   readFileSync,
   readSync,
-  rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { after, before, test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { consoleErrorsOf, findChrome, launchChrome, sleep } from '../../../scripts/browser/cdp.mjs';
+import { identityCalls, serveIdentityFixture } from './identity-fixture.ts';
+import { deliverFixtureNotice, serveInboxFixture } from './inbox-fixture.ts';
 
 type StageState = Record<string, string>;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'out');
 const PAGE_TIMEOUT = 90000;
-const PORT_TIMEOUT = 30000;
 const POLL_INTERVAL = 250;
-const CALL_TIMEOUT = 10000;
 const LFS_HEAD = 'version https://git-lfs';
-const PROBLEM_MESSAGE = /Uncaught|Error|INVALID_|THREE\.(?!WebGLRenderer: Context (Lost|Restored))/;
 const STAGE_STATE = "JSON.stringify({ ...(document.querySelector('#stage')?.dataset ?? {}) })";
-const CHROME_CANDIDATES = [
-  process.env.CHROME_PATH,
-  '/usr/bin/google-chrome',
-  '/usr/bin/google-chrome-stable',
-  '/usr/bin/chromium-browser',
-  '/usr/bin/chromium',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-].filter((path): path is string => Boolean(path));
-const CHROME_FLAGS = [
-  '--headless=new',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--disable-extensions',
-  '--disable-gpu-sandbox',
-  '--use-gl=angle',
-  '--use-angle=swiftshader',
-  '--enable-unsafe-swiftshader',
-  '--ignore-gpu-blocklist',
-  '--enable-logging=stderr',
-  '--v=0',
-  '--window-size=1280,720',
-  '--remote-debugging-port=0',
-];
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
   '.css': 'text/css',
   '.json': 'application/json',
+  '.png': 'image/png',
   '.glb': 'model/gltf-binary',
   '.txt': 'text/plain',
 };
 
-const chrome = CHROME_CANDIDATES.find((path) => existsSync(path));
-let server: Server | undefined;
+const chrome = findChrome();
+let server: ReturnType<typeof createServer> | undefined;
 let origin = '';
-
-const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+let workerRevision = 1;
+let apiRequests = 0;
+let disconnectHome = false;
 
 function fileFor(pathname: string): string | null {
   const clean = pathname.split('?')[0] ?? '/';
@@ -79,9 +55,32 @@ function fileFor(pathname: string): string | null {
 
 before(async () => {
   server = createServer((request, response) => {
+    const pathname = request.url?.split('?')[0];
+    if (pathname === '/api/pwa-test') {
+      response.writeHead(200, { 'Cache-Control': 'no-store' }).end(String(++apiRequests));
+      return;
+    }
+    if (pathname === '/' && disconnectHome) {
+      response.destroy();
+      return;
+    }
+    if (request.url?.startsWith('/api/identity/v1/')) {
+      void serveIdentityFixture(request, response);
+      return;
+    }
+    if (request.url?.startsWith('/api/notification/v1/inbox')) {
+      serveInboxFixture(request, response);
+      return;
+    }
     const file = fileFor(decodeURIComponent(request.url ?? '/'));
     if (!file) {
       response.writeHead(404).end();
+      return;
+    }
+    if (pathname === '/sw.js') {
+      response
+        .writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache' })
+        .end(`${readFileSync(file, 'utf8')}\n/* test revision ${workerRevision} */`);
       return;
     }
     response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
@@ -95,162 +94,56 @@ before(async () => {
 
 after(() => server?.close());
 
-class Devtools {
-  private next = 1;
-  private pending = new Map<number, { ok: (value: unknown) => void; no: (error: Error) => void }>();
-  private readonly socket: WebSocket;
-  private closed = false;
+type BrowserSession = Awaited<ReturnType<typeof launchChrome>> & {
+  evaluate<T = unknown>(expression: string): Promise<T>;
+  send(method: string, params?: Record<string, unknown>): Promise<unknown>;
+  waitFor(expression: string, timeout?: number): Promise<void>;
+};
 
-  constructor(socket: WebSocket) {
-    this.socket = socket;
-    socket.addEventListener('message', (event) => {
-      const data = JSON.parse(String(event.data)) as {
-        id?: number;
-        result?: unknown;
-        error?: { message: string };
-      };
-      if (typeof data.id !== 'number') return;
-      const waiter = this.pending.get(data.id);
-      if (!waiter) return;
-      this.pending.delete(data.id);
-      if (data.error) waiter.no(new Error(data.error.message));
-      else waiter.ok(data.result);
-    });
-    socket.addEventListener('close', () => this.fail(new Error('DevTools socket closed')));
-    socket.addEventListener('error', () => this.fail(new Error('DevTools socket failed')));
-  }
+const HUD_PANEL = `document.querySelector('[data-hud-stat]')?.closest('[role="status"]')`;
+const SEAT_DESKTOP = `document.querySelector('[data-seat-desktop]')`;
+const DESKTOP_RESTORE = `document.querySelector('[data-desktop-restore]')`;
+const PWA_BUTTON = `[...document.querySelectorAll('button')].find((button) => /^(Cài ứng dụng|Cập nhật ứng dụng)$/.test(button.textContent?.trim() ?? ''))`;
 
-  private fail(error: Error) {
-    this.closed = true;
-    for (const waiter of this.pending.values()) waiter.no(error);
-    this.pending.clear();
-  }
-
-  send(method: string, params: Record<string, unknown> = {}): Promise<unknown> {
-    if (this.closed) return Promise.reject(new Error('DevTools socket closed'));
-    const id = this.next++;
-    return new Promise((ok, no) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        no(new Error(`${method} timed out`));
-      }, CALL_TIMEOUT);
-      this.pending.set(id, {
-        ok: (value) => {
-          clearTimeout(timer);
-          ok(value);
-        },
-        no: (error) => {
-          clearTimeout(timer);
-          no(error);
-        },
-      });
-      this.socket.send(JSON.stringify({ id, method, params }));
-    });
-  }
-
-  async evaluate<T>(expression: string): Promise<T> {
-    const reply = (await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true,
-    })) as { result: { value: T } };
-    return reply.result.value;
-  }
+async function overlapArea(browser: BrowserSession, first: string, second: string) {
+  return browser.evaluate<number>(`(() => {
+    const a = (${first})?.getBoundingClientRect();
+    const b = (${second})?.getBoundingClientRect();
+    if (!a || !b) return -1;
+    return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+      Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  })()`);
 }
 
-async function devtoolsPort(profile: string): Promise<number> {
-  const file = join(profile, 'DevToolsActivePort');
-  const deadline = Date.now() + PORT_TIMEOUT;
-  while (Date.now() < deadline) {
-    if (existsSync(file)) {
-      const port = Number(readFileSync(file, 'utf8').split('\n')[0]);
-      if (port > 0) return port;
-    }
-    await sleep(100);
-  }
-  throw new Error('Chrome did not open a DevTools port');
-}
-
-async function openPage(port: number): Promise<Devtools> {
-  const deadline = Date.now() + PORT_TIMEOUT;
-  while (Date.now() < deadline) {
-    const response = await fetch(`http://127.0.0.1:${port}/json/list`).catch(() => null);
-    const targets = response
-      ? ((await response.json()) as { type: string; webSocketDebuggerUrl: string }[])
-      : [];
-    const page = targets.find((target) => target.type === 'page');
-    if (page) {
-      const socket = new WebSocket(page.webSocketDebuggerUrl);
-      await new Promise<void>((ok, no) => {
-        socket.addEventListener('open', () => ok(), { once: true });
-        socket.addEventListener('error', () => no(new Error('DevTools socket failed')), {
-          once: true,
-        });
-      });
-      return new Devtools(socket);
-    }
-    await sleep(100);
-  }
-  throw new Error('Chrome has no page target');
-}
-
-function removeProfile(profile: string) {
-  try {
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code !== 'EBUSY' && code !== 'EPERM') throw error;
-  }
-}
-
-function consoleErrorsOf(stderr: string) {
-  const message = (line: string) => line.replace(/^.*CONSOLE[:(][^\]]*\]\s*/, '');
-  return stderr
-    .split('\n')
-    .filter((line) => /CONSOLE/.test(line))
-    .filter((line) => /:ERROR:CONSOLE/.test(line) || PROBLEM_MESSAGE.test(message(line)))
-    .map(message);
-}
-
-async function renderPage(path: string, settled: (state: StageState) => boolean) {
+async function renderPage(
+  path: string,
+  settled: (state: StageState) => boolean,
+  exercise?: (browser: BrowserSession) => Promise<void>,
+) {
   if (!chrome) throw new Error('no chrome');
-  const profile = mkdtempSync(join(tmpdir(), 'web-3d-smoke-'));
-  const child = spawn(chrome, [...CHROME_FLAGS, `--user-data-dir=${profile}`, 'about:blank'], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let stderr = '';
-  child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()));
+  const browser = (await launchChrome({ width: 1280, height: 720 })) as BrowserSession;
   let state: StageState = {};
   try {
-    const devtools = await openPage(await devtoolsPort(profile));
-    await devtools.send('Page.enable');
-    await devtools.send('Runtime.enable');
-    await devtools.send('Page.navigate', { url: `${origin}${path}` });
+    await browser.openPage(`${origin}${path}`);
     const deadline = Date.now() + PAGE_TIMEOUT;
     while (Date.now() < deadline) {
-      state = await devtools
+      state = await browser
         .evaluate<string>(STAGE_STATE)
         .then((json) => JSON.parse(json) as StageState)
         .catch(() => state);
       if (settled(state)) break;
       await sleep(POLL_INTERVAL);
     }
-    const dom = await devtools
+    await exercise?.(browser);
+    const dom = await browser
       .evaluate<string>('document.documentElement.outerHTML')
       .catch(() => '');
-    devtools.send('Browser.close').catch(() => undefined);
     const attribute = (name: string) => state[name];
-    return { dom, consoleErrors: consoleErrorsOf(stderr), attribute, state };
+    return { dom, consoleErrors: consoleErrorsOf(browser.stderr), attribute, state };
   } finally {
-    child.kill();
-    await new Promise<void>((done) => {
-      if (child.exitCode !== null || child.signalCode !== null) done();
-      else child.once('close', () => done());
-    });
-    removeProfile(profile);
+    await browser.close();
   }
 }
-
 function modelsArePointers(): boolean {
   const model = join(OUT, 'game-assets', 'exported', 'player.glb');
   if (!existsSync(model)) return true;
@@ -261,12 +154,12 @@ function modelsArePointers(): boolean {
   return head.toString('utf8') === LFS_HEAD;
 }
 
-function browserReady(context: TestContext): boolean {
+function browserReady(context: TestContext, needsModels = true): boolean {
   if (!existsSync(join(OUT, 'index.html'))) {
     context.skip('chưa có bản xuất tĩnh');
     return false;
   }
-  if (modelsArePointers()) {
+  if (needsModels && modelsArePointers()) {
     context.skip('mô hình chỉ là con trỏ LFS, chạy git lfs pull để thử trang');
     return false;
   }
@@ -275,6 +168,132 @@ function browserReady(context: TestContext): boolean {
     return false;
   }
   return true;
+}
+
+const KEY_CODES: Record<string, number> = { Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40 };
+
+async function pressKey(browser: BrowserSession, code: string, key: string, hold = 40) {
+  const keyCode = KEY_CODES[key] ?? key.toUpperCase().charCodeAt(0);
+  await browser.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key,
+    code,
+    windowsVirtualKeyCode: keyCode,
+    nativeVirtualKeyCode: keyCode,
+  });
+  await sleep(hold);
+  await browser.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key,
+    code,
+    windowsVirtualKeyCode: keyCode,
+    nativeVirtualKeyCode: keyCode,
+  });
+}
+
+async function chooseOption(browser: BrowserSession, field: string, value: string) {
+  const focused = await browser.evaluate<boolean>(`(() => {
+    const trigger = document.querySelector('${field} [role="combobox"]');
+    if (!trigger) return false;
+    trigger.focus();
+    return document.activeElement === trigger;
+  })()`);
+  if (!focused) return false;
+  await pressKey(browser, 'Enter', 'Enter');
+  for (const direction of ['ArrowDown', 'ArrowUp']) {
+    for (let step = 0; step < 12; step += 1) {
+      await sleep(80);
+      const current = await browser.evaluate<string | null>(
+        'document.activeElement?.getAttribute("data-value") ?? null',
+      );
+      if (current === value) {
+        await pressKey(browser, 'Enter', 'Enter');
+        return true;
+      }
+      await pressKey(browser, direction, direction);
+    }
+  }
+  return false;
+}
+
+const SEAT_ROUTES = [
+  [
+    ['KeyS', 's'],
+    ['KeyD', 'd'],
+  ],
+  [
+    ['KeyW', 'w'],
+    ['KeyA', 'a'],
+  ],
+  [
+    ['KeyW', 'w'],
+    ['KeyD', 'd'],
+  ],
+  [
+    ['KeyS', 's'],
+    ['KeyA', 'a'],
+  ],
+] as const;
+
+async function pressKeysUntil(
+  browser: BrowserSession,
+  keys: readonly (readonly [string, string])[],
+  condition: string,
+) {
+  for (const [code, key] of keys) {
+    const keyCode = key.toUpperCase().charCodeAt(0);
+    await browser.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key,
+      code,
+      windowsVirtualKeyCode: keyCode,
+      nativeVirtualKeyCode: keyCode,
+    });
+  }
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    await sleep(100);
+    if (await browser.evaluate<boolean>(`Boolean(${condition})`)) break;
+  }
+  for (const [code, key] of [...keys].reverse()) {
+    const keyCode = key.toUpperCase().charCodeAt(0);
+    await browser.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key,
+      code,
+      windowsVirtualKeyCode: keyCode,
+      nativeVirtualKeyCode: keyCode,
+    });
+  }
+}
+
+async function walkToNearbySeat(browser: BrowserSession) {
+  const nearbySeat = `document.querySelector('#stage')?.dataset.nearbySeat`;
+  for (const route of SEAT_ROUTES) {
+    if (await browser.evaluate<boolean>(`Boolean(${nearbySeat})`)) break;
+    await pressKeysUntil(browser, route, `Boolean(${nearbySeat})`);
+    await sleep(120);
+    if (await browser.evaluate<boolean>(`Boolean(${nearbySeat})`)) break;
+  }
+  const seatState = await browser.evaluate<string>(
+    `JSON.stringify({nearby: document.querySelector('#stage')?.dataset.nearbySeat, session: document.querySelector('#stage')?.dataset.sessionSeat})`,
+  );
+  assert.ok(
+    await browser.evaluate<boolean>(`Boolean(${nearbySeat})`),
+    `chưa tới gần máy: ${seatState}`,
+  );
+}
+
+async function walkAwayFromSeat(browser: BrowserSession, seatId: string) {
+  const nearbySeat = `document.querySelector('#stage')?.dataset.nearbySeat`;
+  const leftSeat = `${nearbySeat} !== ${JSON.stringify(seatId)}`;
+  for (const route of SEAT_ROUTES) {
+    if (await browser.evaluate<boolean>(`Boolean(${leftSeat})`)) break;
+    await pressKeysUntil(browser, route, leftSeat);
+    await sleep(120);
+    if (await browser.evaluate<boolean>(`Boolean(${leftSeat})`)) break;
+  }
+  const currentSeat = await browser.evaluate<string>(nearbySeat);
+  assert.notEqual(currentSeat, seatId, `vẫn còn trong tầm của ${seatId}`);
 }
 
 test('bản xuất tĩnh có sẵn trước khi thử', () => {
@@ -294,8 +313,98 @@ test('trang thử có canvas và nhân vật có mặt, không lỗi console', a
   assert.equal(page.attribute('ready'), 'true', JSON.stringify(page.state));
   assert.equal(page.attribute('face'), 'true');
   assert.equal(page.attribute('recipe'), 'tim-neon');
+  assert.equal(page.attribute('lighting'), 'shop-neon');
   assert.ok(Number(page.attribute('frames')) >= 1, `frames=${page.attribute('frames')}`);
   assert.deepEqual(page.consoleErrors, []);
+});
+
+test('HUD không xê dịch khi số FPS đổi số chữ số', async (context) => {
+  if (!browserReady(context)) return;
+  let positions: number[] = [];
+  await renderPage(
+    '/',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+    async (browser) => {
+      positions = await browser.evaluate<number[]>(`(() => {
+        const fps = document.querySelector('[data-hud-stat="fps"] strong');
+        const calls = document.querySelector('[data-hud-stat="calls"]');
+        return ['9', '120', '60'].map((digits) => {
+          fps.textContent = digits;
+          return calls.getBoundingClientRect().left;
+        });
+      })()`);
+    },
+  );
+  assert.equal(positions.length, 3);
+  assert.equal(new Set(positions).size, 1, `mép trái ô lệnh vẽ: ${positions.join(', ')}`);
+});
+
+test('recipe không tồn tại quay về tiệm mặc định và preset shop-neon', async (context) => {
+  if (!browserReady(context)) return;
+  const page = await renderPage(
+    '/?shop=not-a-recipe',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+  );
+  assert.equal(page.attribute('recipe'), 'tim-neon');
+  assert.equal(page.attribute('lighting'), 'shop-neon');
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+test('tiệm biển sâu chọn preset ánh sáng shop-dim', async (context) => {
+  if (!browserReady(context)) return;
+  const page = await renderPage(
+    '/?shop=bien-sau',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+  );
+  assert.equal(page.attribute('ready'), 'true', JSON.stringify(page.state));
+  assert.equal(page.attribute('recipe'), 'bien-sau');
+  assert.equal(page.attribute('lighting'), 'shop-dim');
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+test('đổi tiệm cập nhật preset ánh sáng theo cả hai chiều', async (context) => {
+  if (!browserReady(context)) return;
+  const browser = await launchChrome({ width: 1280, height: 720 });
+  try {
+    await browser.openPage(origin);
+    const waitForStage = async (settled: (state: StageState) => boolean) => {
+      let state: StageState = {};
+      const deadline = Date.now() + PAGE_TIMEOUT;
+      while (Date.now() < deadline) {
+        state = await browser
+          .evaluate(STAGE_STATE)
+          .then((json) => JSON.parse(json as string) as StageState)
+          .catch(() => state);
+        if (settled(state)) return state;
+        await sleep(POLL_INTERVAL);
+      }
+      return state;
+    };
+    const initial = await waitForStage(
+      (state) => state.ready === 'true' && Number(state.frames) >= 1,
+    );
+    assert.equal(initial.lighting, 'shop-neon');
+    assert.equal(await chooseOption(browser, '[data-hud-shop]', 'bien-sau'), true);
+    await sleep(200);
+    assert.equal(
+      await browser.evaluate(
+        'document.activeElement?.closest("[data-hud-shop]") ? "select" : null',
+      ),
+      null,
+    );
+    const dim = await waitForStage(
+      (state) => state.recipe === 'bien-sau' && state.lighting === 'shop-dim',
+    );
+    assert.equal(dim.ready, 'true', JSON.stringify(dim));
+    assert.equal(await chooseOption(browser, '[data-hud-shop]', 'tim-neon'), true);
+    const neon = await waitForStage(
+      (state) => state.recipe === 'tim-neon' && state.lighting === 'shop-neon',
+    );
+    assert.equal(neon.ready, 'true', JSON.stringify(neon));
+    assert.deepEqual(consoleErrorsOf(browser.stderr), []);
+  } finally {
+    await browser.close();
+  }
 });
 
 test('mất ngữ cảnh WebGL rồi khôi phục thì cảnh dựng lại, không trắng màn hình', async (context) => {
@@ -313,4 +422,645 @@ test('mất ngữ cảnh WebGL rồi khôi phục thì cảnh dựng lại, khô
   assert.ok(Number(page.attribute('rebuilds')) >= 2, `rebuilds=${page.attribute('rebuilds')}`);
   assert.ok(Number(page.attribute('frames')) >= 1, `frames=${page.attribute('frames')}`);
   assert.deepEqual(page.consoleErrors, []);
+});
+
+test('đăng ký, xác minh, vào tiệm, đọc thông báo và đặt lại mật khẩu', async (context) => {
+  if (!browserReady(context, false)) return;
+  const realModels = !modelsArePointers();
+  const page = await renderPage(
+    '/',
+    (state) =>
+      realModels ? state.ready === 'true' && Number(state.frames) > 0 : Boolean(state.recipe),
+    async (browser) => {
+      const waitFor = (expression: string) => browser.waitFor(expression);
+      const dialog = `document.querySelector('dialog[open]')`;
+      const title = `${dialog}?.querySelector('h1')?.textContent`;
+      const accountButton = `document.querySelector('[aria-label="Tài khoản"] button:not([disabled])')`;
+      const inbox = `document.querySelector('dialog[aria-labelledby="inbox-title"][open]')`;
+      const inboxButton = `document.querySelector('button[aria-label^="Thông báo"]')`;
+      const inboxAction = (label: string) =>
+        `[...(${inbox}?.querySelectorAll('button:not([disabled])') ?? [])].find(button => button.textContent === ${JSON.stringify(label)})`;
+      const unreadCount = `${inbox}?.querySelector('[role="status"]')?.textContent`;
+
+      async function click(query: string) {
+        await waitFor(query);
+        await browser.evaluate(`(${query}).click()`);
+      }
+      async function submit(fields: Record<string, string>) {
+        for (const [name, value] of Object.entries(fields)) {
+          await browser.evaluate(
+            `(${dialog}.querySelector('[name="${name}"]')).value = ${JSON.stringify(value)}`,
+          );
+        }
+        await click(`${dialog}?.querySelector('button[type="submit"]:not([disabled])')`);
+      }
+      async function heading(label: string) {
+        await waitFor(`${title} === ${JSON.stringify(label)}`);
+      }
+      const email = 'player@example.test';
+
+      await waitFor(accountButton);
+      assert.equal(await browser.evaluate(`Boolean(${inboxButton})`), false);
+
+      await click(accountButton);
+      await heading('Đăng nhập');
+      await click(`${dialog}?.querySelector('form + div button:first-child')`);
+      await heading('Tạo tài khoản');
+      await submit({ email, displayName: 'Người chơi thử', password: 'test-password-1' });
+      await heading('Xác minh email');
+      await click(`${dialog}?.querySelector('form + div button:last-child')`);
+      await waitFor(`${dialog}?.querySelector('[role="status"]')`);
+      await submit({ code: '000000' });
+      await waitFor(
+        `${dialog}?.querySelector('[role="alert"]')?.textContent?.includes('Mã không đúng')`,
+      );
+      await submit({ code: '091234' });
+      await heading('Đăng nhập');
+      assert.equal(
+        await browser.evaluate(`${dialog}.querySelector('[name="email"]').value`),
+        email,
+      );
+      await submit({ password: 'test-password-1' });
+      await waitFor(`${accountButton}?.textContent === 'Đăng xuất' && !${dialog}`);
+      await waitFor(
+        `sessionStorage.getItem('netverse.identity.refresh') === 'browser-test-refresh-2'`,
+      );
+
+      await browser.send('Page.reload');
+      await waitFor(
+        `${accountButton}?.textContent === 'Đăng xuất' && sessionStorage.getItem('netverse.identity.refresh') === 'browser-test-refresh-3'`,
+      );
+      await waitFor(`${inboxButton}?.ariaLabel === 'Thông báo, 2 chưa đọc'`);
+      await click(inboxButton);
+      await waitFor(
+        `${inbox}?.querySelector('[role="alert"]')?.textContent === 'Chưa tải được thông báo.'`,
+      );
+      await click(inboxAction('Thử lại'));
+      await waitFor(
+        `${inbox}?.querySelector('li h3')?.textContent === '<b>Thông báo mới nhất</b>'`,
+      );
+      assert.equal(
+        await browser.evaluate(`${inbox}.querySelector('li strong, li b') === null`),
+        true,
+      );
+      await click(inboxAction('Trang sau'));
+      await waitFor(`${inbox}?.querySelector('li h3')?.textContent === 'Thông báo cũ 1'`);
+      await click(inboxAction('Trang trước'));
+      await waitFor(
+        `${inbox}?.querySelector('li h3')?.textContent === '<b>Thông báo mới nhất</b>'`,
+      );
+      await click(inboxAction('Đánh dấu đã đọc'));
+      await waitFor(
+        `${unreadCount} === '1 chưa đọc' && ${inbox}?.querySelector('li')?.dataset.unread === 'false'`,
+      );
+      await click(inboxAction('Đọc tất cả'));
+      await waitFor(
+        `${unreadCount} === '0 chưa đọc' && !${inbox}?.querySelector('[data-unread="true"]')`,
+      );
+      deliverFixtureNotice();
+      await browser.evaluate(`document.dispatchEvent(new Event('visibilitychange'))`);
+      await waitFor(
+        `${unreadCount} === '1 chưa đọc' && ${inbox}?.querySelector('li h3')?.textContent === 'Thông báo vừa đến'`,
+      );
+      await click(`${inbox}?.querySelector('button[aria-label="Đóng thông báo"]')`);
+      await waitFor(`!${inbox}`);
+      await click(accountButton);
+      await heading('Đăng nhập');
+      await waitFor(`sessionStorage.getItem('netverse.identity.refresh') === null`);
+      assert.equal(await browser.evaluate(`Boolean(${inboxButton})`), false);
+      await browser.send('Page.reload');
+      await waitFor(`${accountButton}?.textContent === 'Đăng nhập' && !${dialog}`);
+      await click(accountButton);
+      await heading('Đăng nhập');
+      await click(`${dialog}?.querySelector('form + div button:last-child')`);
+      await heading('Quên mật khẩu?');
+      await submit({ email });
+      await heading('Đặt lại mật khẩu');
+      await submit({ code: '004322', password: 'test-password-2' });
+      await heading('Đăng nhập');
+      await submit({ password: 'test-password-2' });
+      await waitFor(`${accountButton}?.textContent === 'Đăng xuất' && !${dialog}`);
+      if (realModels) await waitFor(`document.querySelector('#stage')?.dataset.ready === 'true'`);
+      assert.equal(await browser.evaluate('window.location.pathname'), '/');
+      if (realModels) {
+        const recovery = `document.querySelector('[data-webgl-recovery] [role="alert"]')`;
+        await browser.evaluate(`(() => {
+          const gl = document.querySelector('#gl')?.getContext('webgl2');
+          window.__netverseLoseContext = gl?.getExtension('WEBGL_lose_context') ?? null;
+          window.__netverseLoseContext?.loseContext();
+        })()`);
+        await waitFor(`Boolean(${recovery})`);
+        assert.equal(
+          await browser.evaluate(`${accountButton}?.textContent`),
+          'Đăng xuất',
+          'mất WebGL hiện lớp khôi phục và tài khoản vẫn đăng nhập',
+        );
+        await browser.evaluate(`window.__netverseLoseContext?.restoreContext()`);
+        await waitFor(`!${recovery} && document.querySelector('#stage')?.dataset.ready === 'true'`);
+      }
+    },
+  );
+  assert.match(page.dom, /<canvas[^>]*id="gl"/);
+  assert.deepEqual(identityCalls, [
+    'auth/register',
+    'auth/resend-verification',
+    'auth/verify-email',
+    'auth/verify-email',
+    'auth/login',
+    'me',
+    'auth/refresh',
+    'auth/refresh',
+    'me',
+    'auth/logout',
+    'auth/password/forgot',
+    'auth/password/reset',
+    'auth/login',
+    'me',
+  ]);
+});
+
+test('không mở hộp thuê khi room session chưa khả dụng', async (context) => {
+  if (process.env.NEXT_PUBLIC_ROOM === 'fake') {
+    context.skip('cần bản build production không có room giả');
+    return;
+  }
+  if (!browserReady(context)) return;
+  const page = await renderPage(
+    '/',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+    async (browser) => {
+      await browser.waitFor(`document.querySelector('#stage')?.dataset.roomAvailable === 'false'`);
+      await walkToNearbySeat(browser);
+      await pressKey(browser, 'KeyE', 'e');
+      await sleep(500);
+      assert.equal(
+        await browser.evaluate<boolean>(
+          `Boolean(document.querySelector('[data-rental-confirmation]'))`,
+        ),
+        false,
+        'không có room session thì không được mở xác nhận thuê',
+      );
+    },
+  );
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+test('thuê miễn phí cần xác nhận, đồng hồ chạy và kết thúc trả máy', async (context) => {
+  if (process.env.NEXT_PUBLIC_ROOM !== 'fake') {
+    context.skip('cần bản build development với room giả');
+    return;
+  }
+  if (!browserReady(context)) return;
+  const page = await renderPage(
+    '/',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+    async (browser) => {
+      await browser.waitFor(`document.querySelector('#stage')?.dataset.roomAvailable === 'true'`);
+      await walkToNearbySeat(browser);
+      const capture = async (name: string) => {
+        const { data } = (await browser.send('Page.captureScreenshot', {
+          format: 'png',
+          captureBeyondViewport: false,
+        })) as { data: string };
+        const directory = join(ROOT, '..', '..', '.flow', 'handoff', 'session-overlay');
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(join(directory, `${name}.png`), Buffer.from(data, 'base64'));
+      };
+      const dialog = `document.querySelector('[data-rental-confirmation][role="dialog"][aria-modal="true"]')`;
+      await pressKey(browser, 'KeyE', 'e');
+      await sleep(500);
+      assert.ok(
+        await browser.evaluate<boolean>(`Boolean(${dialog})`),
+        'nhấn E phải hỏi xác nhận thuê miễn phí trước khi vào trạng thái ngồi',
+      );
+      const dialogText = await browser.evaluate<string>(`${dialog}.textContent`);
+      assert.match(dialogText, /miễn phí/i);
+      await capture('01-rental-confirmation');
+      await browser.evaluate(`(() => {
+        [...document.querySelectorAll('button')]
+          .find(button => button.textContent?.trim() === 'Hủy')?.focus();
+      })()`);
+      await pressKey(browser, 'Enter', 'Enter');
+      await browser.waitFor(`!${dialog}`);
+      assert.equal(
+        await browser.evaluate<boolean>(`Boolean(${dialog})`),
+        false,
+        'Enter khi nút Hủy đang được focus phải huỷ xác nhận',
+      );
+      assert.equal(
+        await browser.evaluate<boolean>(`Boolean(document.querySelector('[data-seated="true"]'))`),
+        false,
+      );
+      await pressKey(browser, 'KeyE', 'e');
+      await browser.waitFor(`Boolean(${dialog})`);
+      await pressKey(browser, 'Escape', 'Escape');
+      await browser.waitFor(`!${dialog}`);
+      await pressKey(browser, 'KeyE', 'e');
+      await browser.waitFor(`Boolean(${dialog})`);
+      const requestedSeat = await browser.evaluate<string>(
+        `document.querySelector('#stage')?.dataset.nearbySeat ?? ''`,
+      );
+      assert.notEqual(requestedSeat, '');
+      await walkAwayFromSeat(browser, requestedSeat);
+      await browser.waitFor(`!${dialog}`);
+      assert.equal(
+        await browser.evaluate<boolean>(`Boolean(document.querySelector('[data-session-timer]'))`),
+        false,
+      );
+      await walkToNearbySeat(browser);
+      await pressKey(browser, 'KeyE', 'e');
+      await browser.waitFor(`Boolean(${dialog})`);
+      await browser.evaluate(`(() => {
+        window.__rentalSubmitCount = 0;
+        document.querySelector('[data-rental-confirmation] button[type="submit"]')?.focus();
+        document.querySelector('[data-rental-confirmation] form')?.addEventListener('submit', () => {
+          window.__rentalSubmitCount += 1;
+        });
+      })()`);
+      await pressKey(browser, 'Enter', 'Enter');
+      await browser.waitFor(`!${dialog}`);
+      assert.equal(
+        await browser.evaluate<number>(`window.__rentalSubmitCount`),
+        1,
+        'Enter trên nút Thuê phải gửi đúng một lần qua form',
+      );
+      await browser.waitFor(`document.querySelector('[data-seated="true"]')`);
+      await browser.waitFor(`document.querySelector('[data-session-timer]')`);
+      assert.equal(
+        await browser.evaluate<string>(`document.querySelector('#stage')?.dataset.seatReady ?? ''`),
+        'false',
+      );
+      assert.equal(
+        await browser.evaluate<boolean>(`Boolean(document.querySelector('[data-seat-desktop]'))`),
+        false,
+      );
+      await browser.waitFor(`document.querySelector('#stage')?.dataset.seatReady === 'true'`);
+      await browser.waitFor(`document.querySelector('[data-seat-desktop]')`);
+      const desktop = await browser.evaluate<{
+        seat: string;
+        label: string;
+        timer: string;
+        timerClass: string;
+        timerLive: string;
+        disabledTiles: number;
+        allDisabled: boolean;
+      }>(`(() => {
+        const panel = document.querySelector('[data-seat-desktop]');
+        const timer = panel?.querySelector('[data-session-timer]');
+        const tiles = [...(panel?.querySelectorAll('button[aria-disabled="true"]') ?? [])];
+        return {
+          seat: panel?.getAttribute('data-seat') ?? '',
+          label: panel?.getAttribute('aria-label') ?? '',
+          timer: timer?.textContent?.trim() ?? '',
+          timerClass: timer?.className ?? '',
+          timerLive: timer?.getAttribute('aria-live') ?? '',
+          disabledTiles: tiles.length,
+          allDisabled: tiles.every(button => button.disabled),
+        };
+      })()`);
+      assert.match(desktop.label, /Máy/);
+      assert.match(desktop.seat, /^seat-/);
+      assert.ok(Number(desktop.timer.split(':').at(-1)) >= 0);
+      assert.match(desktop.timerClass, /timer/);
+      assert.equal(desktop.timerLive, 'polite');
+      assert.equal(desktop.disabledTiles, 3);
+      assert.equal(desktop.allDisabled, true);
+      await pressKey(browser, 'Escape', 'Escape');
+      await browser.waitFor(`document.querySelector('[data-desktop-restore]')`);
+      await browser.evaluate(`document.querySelector('[data-desktop-restore]')?.click()`);
+      await browser.waitFor(`document.querySelector('[data-seat-desktop]')`);
+      await sleep(2200);
+      const remaining = await browser.evaluate<string>(
+        `document.querySelector('[data-session-timer]')?.textContent ?? ''`,
+      );
+      const remainingSeconds = remaining
+        .split(':')
+        .map(Number)
+        .reduce((total, part) => total * 60 + part, 0);
+      const initialSeconds = desktop.timer
+        .split(':')
+        .map(Number)
+        .reduce((total, part) => total * 60 + part, 0);
+      assert.ok(
+        remainingSeconds > 0 && remainingSeconds < initialSeconds,
+        `đồng hồ phải đếm ngược: ${remaining}`,
+      );
+      await capture('02-active-session');
+      await browser.send('Emulation.setDeviceMetricsOverride', {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
+      await browser.send('Emulation.setTouchEmulationEnabled', {
+        enabled: true,
+        maxTouchPoints: 1,
+      });
+      await sleep(300);
+      const mobileLayout = await browser.evaluate<{
+        width: number;
+        height: number;
+        left: number;
+        right: number;
+        top: number;
+        bottom: number;
+        buttonHeight: number;
+        buttonName: string;
+        pwaPresent: boolean;
+        pwaOverlapArea: number;
+      }>(`(() => {
+        const panel = document.querySelector('[data-seat-desktop]');
+        const button = panel?.querySelector('[data-end-session]');
+        const bounds = panel?.getBoundingClientRect();
+        const pwa = [...document.querySelectorAll('button')].find(candidate =>
+          /^(Cài ứng dụng|Cập nhật ứng dụng)$/.test(candidate.textContent?.trim() ?? '')
+        );
+        const pwaBounds = pwa?.getBoundingClientRect();
+        const overlapWidth = pwaBounds && bounds
+          ? Math.max(0, Math.min(bounds.right, pwaBounds.right) - Math.max(bounds.left, pwaBounds.left))
+          : 0;
+        const overlapHeight = pwaBounds && bounds
+          ? Math.max(0, Math.min(bounds.bottom, pwaBounds.bottom) - Math.max(bounds.top, pwaBounds.top))
+          : 0;
+        return {
+          width: window.innerWidth,
+          height: window.innerHeight,
+          left: bounds?.left ?? -1,
+          right: bounds?.right ?? -1,
+          top: bounds?.top ?? -1,
+          bottom: bounds?.bottom ?? -1,
+          buttonHeight: button?.getBoundingClientRect().height ?? 0,
+          buttonName: button?.textContent?.trim() ?? '',
+          pwaPresent: Boolean(pwa),
+          pwaOverlapArea: overlapWidth * overlapHeight,
+        };
+      })()`);
+      assert.equal(mobileLayout.width, 390);
+      assert.ok(mobileLayout.left >= 0 && mobileLayout.right <= mobileLayout.width);
+      assert.ok(mobileLayout.top >= 0 && mobileLayout.bottom <= mobileLayout.height);
+      assert.ok(mobileLayout.buttonHeight >= 44);
+      assert.equal(mobileLayout.pwaPresent, true);
+      assert.equal(mobileLayout.pwaOverlapArea, 0);
+      assert.equal(
+        await overlapArea(browser, SEAT_DESKTOP, HUD_PANEL),
+        0,
+        'bảng desktop che HUD ở khổ 390px',
+      );
+      await capture('04-mobile-active-session');
+      await pressKey(browser, 'Escape', 'Escape');
+      await browser.waitFor(`document.querySelector('[data-desktop-restore]')`);
+      const minimizedBounds = await browser.evaluate<{
+        left: number;
+        right: number;
+        height: number;
+      }>(
+        `(() => {
+          const bounds = document.querySelector('[data-desktop-restore]')?.getBoundingClientRect();
+          return { left: bounds?.left ?? -1, right: bounds?.right ?? -1, height: bounds?.height ?? 0 };
+        })()`,
+      );
+      assert.ok(minimizedBounds.left >= mobileLayout.width / 2);
+      assert.ok(minimizedBounds.height >= 44);
+      assert.equal(
+        await overlapArea(browser, DESKTOP_RESTORE, HUD_PANEL),
+        0,
+        'nút mở lại che HUD ở khổ 390px',
+      );
+      await browser.evaluate(`document.querySelector('[data-desktop-restore]')?.click()`);
+      await browser.waitFor(`document.querySelector('[data-seat-desktop]')`);
+      for (const [width, height] of [
+        [844, 390],
+        [667, 375],
+      ] as const) {
+        await browser.send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await sleep(300);
+        const size = `${width}×${height}`;
+        const desktopBottom = await browser.evaluate<number>(
+          `${SEAT_DESKTOP}?.getBoundingClientRect().bottom ?? Infinity`,
+        );
+        assert.ok(desktopBottom <= height, `bảng desktop tràn khỏi màn hình ở khổ ${size}`);
+        assert.equal(
+          await overlapArea(browser, SEAT_DESKTOP, HUD_PANEL),
+          0,
+          `bảng desktop che HUD ở khổ ${size}`,
+        );
+        assert.equal(
+          await overlapArea(browser, SEAT_DESKTOP, PWA_BUTTON),
+          0,
+          `bảng desktop che nút ứng dụng ở khổ ${size}`,
+        );
+      }
+      await browser.send('Emulation.clearDeviceMetricsOverride');
+      await browser.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      await browser.evaluate(`document.querySelector('[data-end-session]')?.click()`);
+      await browser.waitFor(`document.querySelector('[data-notice="session-left"]')`);
+      const endedState = await browser.evaluate<{
+        stage: Record<string, string>;
+        timerVisible: boolean;
+      }>(`({
+        stage: { ...(document.querySelector('#stage')?.dataset ?? {}) },
+        timerVisible: Boolean(document.querySelector('[data-session-timer]')),
+      })`);
+      const endedNotice = await browser.evaluate<{
+        text: string;
+        top: number;
+        height: number;
+        width: number;
+        display: string;
+        visibility: string;
+        opacity: string;
+      }>(`(() => {
+        const notice = document.querySelector('[data-notice^="session-"]');
+        const bounds = notice?.getBoundingClientRect();
+        const style = notice ? getComputedStyle(notice) : null;
+        return {
+          text: notice?.textContent ?? '',
+          top: bounds?.top ?? -1,
+          height: bounds?.height ?? 0,
+          width: bounds?.width ?? 0,
+          display: style?.display ?? 'none',
+          visibility: style?.visibility ?? 'hidden',
+          opacity: style?.opacity ?? '0',
+        };
+      })()`);
+      assert.match(endedNotice.text, /đã kết thúc/i);
+      assert.ok(endedNotice.top >= 0 && endedNotice.top < 100);
+      assert.ok(endedNotice.width > 0 && endedNotice.height > 0);
+      assert.notEqual(endedNotice.display, 'none');
+      assert.equal(endedNotice.visibility, 'visible');
+      assert.ok(Number(endedNotice.opacity) > 0);
+      assert.equal(endedState.stage.sessionSeat, '');
+      assert.equal(endedState.timerVisible, false);
+      await capture('03-session-ended-notice');
+      await browser.waitFor(`!document.querySelector('[data-notice^="session-"]')`, 4000);
+      await capture('06-session-ended-actor-standing');
+      await pressKey(browser, 'KeyE', 'e');
+      await browser.waitFor(`Boolean(${dialog})`);
+      await browser.evaluate(
+        `([...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Hủy'))?.click()`,
+      );
+    },
+  );
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+test('hết giờ theo đồng hồ phòng thì máy trống, actor đứng dậy và báo kết thúc', async (context) => {
+  if (process.env.NEXT_PUBLIC_ROOM !== 'fake') {
+    context.skip('cần bản build room giả để thử hết phiên');
+    return;
+  }
+  if (!browserReady(context)) return;
+  const page = await renderPage(
+    '/?session=20',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+    async (browser) => {
+      await browser.waitFor(`document.querySelector('#stage')?.dataset.roomAvailable === 'true'`);
+      await walkToNearbySeat(browser);
+      const dialog = `document.querySelector('[data-rental-confirmation][role="dialog"][aria-modal="true"]')`;
+      await pressKey(browser, 'KeyE', 'e');
+      await browser.waitFor(`Boolean(${dialog})`);
+      await browser.evaluate(
+        `([...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Thuê miễn phí'))?.click()`,
+      );
+      await browser.waitFor(`document.querySelector('#stage')?.dataset.sessionSeat`);
+      await browser.waitFor(`document.querySelector('#stage')?.dataset.seatReady === 'true'`);
+      await browser.waitFor(`document.querySelector('[data-session-timer]')`);
+      assert.equal(
+        await browser.evaluate<boolean>(
+          `Boolean(document.querySelector('[data-notice^="session-"]'))`,
+        ),
+        false,
+      );
+      assert.match(
+        await browser.evaluate<string>(
+          `document.querySelector('[data-session-timer]')?.className ?? ''`,
+        ),
+        /timerWarning/,
+      );
+      await browser.waitFor(`document.querySelector('[data-notice^="session-"]')`, 25000);
+      const result = await browser.evaluate<{
+        seat: string;
+        notice: string;
+        timerVisible: boolean;
+        desktopVisible: boolean;
+      }>(`(() => ({
+        seat: document.querySelector('#stage')?.dataset.sessionSeat ?? '',
+        notice: document.querySelector('[data-notice^="session-"]')?.textContent?.trim() ?? '',
+        timerVisible: Boolean(document.querySelector('[data-session-timer]')),
+        desktopVisible: Boolean(document.querySelector('[data-seat-desktop]')),
+      }))()`);
+      assert.equal(result.seat, '');
+      assert.match(result.notice, /hết giờ/i);
+      assert.equal(result.timerVisible, false);
+      assert.equal(result.desktopVisible, false);
+      await sleep(1800);
+      const { data } = (await browser.send('Page.captureScreenshot', {
+        format: 'png',
+        captureBeyondViewport: false,
+      })) as { data: string };
+      const directory = join(ROOT, '..', '..', '.flow', 'handoff', 'session-overlay');
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, '05-session-expired.png'), Buffer.from(data, 'base64'));
+      await sleep(1400);
+      assert.equal(
+        await browser.evaluate<boolean>(
+          `Boolean(document.querySelector('[data-notice^="session-"]'))`,
+        ),
+        false,
+      );
+    },
+  );
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+test('bản PWA cài được, cập nhật theo yêu cầu và báo mất kết nối', async (context) => {
+  if (!browserReady(context, false)) return;
+  await renderPage(
+    '/',
+    (state) => Boolean(state.recipe),
+    async (browser) => {
+      await browser.waitFor('navigator.serviceWorker.controller?.state === "activated"');
+      const installability = (await browser.send('Page.getInstallabilityErrors')) as {
+        installabilityErrors: unknown[];
+      };
+      assert.deepEqual(installability.installabilityErrors, []);
+
+      const manifestUrl = await browser.evaluate<string>(
+        `document.querySelector('link[rel="manifest"]').href`,
+      );
+      const manifestResponse = await fetch(manifestUrl);
+      assert.equal(manifestResponse.headers.get('Content-Type'), 'application/json');
+      const manifest = await manifestResponse.json();
+      assert.equal(manifest.start_url, '/');
+      assert.equal(manifest.display, 'standalone');
+      assert.ok(
+        await browser.evaluate(
+          `document.querySelector('link[rel="apple-touch-icon"]').href.endsWith('/apple-touch-icon.png')`,
+        ),
+      );
+
+      const probe = `fetch('/api/pwa-test').then(response => response.text())`;
+      assert.equal(await browser.evaluate(probe), '1');
+      assert.equal(await browser.evaluate(probe), '2');
+      assert.deepEqual(await browser.evaluate('caches.keys()'), []);
+
+      await browser.evaluate('window.__pwaTestPage = true');
+      workerRevision += 1;
+      await browser.evaluate(
+        'navigator.serviceWorker.ready.then(registration => registration.update())',
+      );
+      const updateButton = `[...document.querySelectorAll('button')].find(button => button.textContent === 'Cập nhật ứng dụng')`;
+      await browser.waitFor(updateButton);
+      assert.equal(await browser.evaluate('window.__pwaTestPage'), true);
+      for (const [width, height] of [
+        [390, 844],
+        [844, 390],
+        [1100, 700],
+      ] as const) {
+        await browser.send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await sleep(300);
+        assert.equal(
+          await overlapArea(
+            browser,
+            `document.querySelector('[data-notice="app-update"]')`,
+            HUD_PANEL,
+          ),
+          0,
+          `thông báo che HUD ở khổ ${width}×${height}`,
+        );
+      }
+      await browser.send('Emulation.clearDeviceMetricsOverride');
+      assert.equal(
+        await browser.evaluate(
+          'navigator.serviceWorker.ready.then(registration => registration.waiting?.state)',
+        ),
+        'installed',
+      );
+      await browser.evaluate(`${updateButton}.click()`);
+      await browser.waitFor(
+        `!window.__pwaTestPage && navigator.serviceWorker.controller?.state === 'activated' && document.querySelector('#stage')`,
+      );
+      await browser.waitFor(`!(${updateButton})`);
+
+      disconnectHome = true;
+      try {
+        await browser.send('Page.reload');
+        await browser.waitFor(`document.querySelector('h1')?.textContent === 'Mất kết nối'`);
+      } finally {
+        disconnectHome = false;
+      }
+      await browser.evaluate(`document.querySelector('main a').click()`);
+      await browser.waitFor(`document.querySelector('#stage')`);
+    },
+  );
 });

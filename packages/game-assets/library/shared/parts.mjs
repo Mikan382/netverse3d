@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { vacancyNoticeMaterial } from '../../runtime/alley-look.mjs';
 import { legendTextures } from '../../runtime/keyboard-legends.mjs';
 import { COLORWAYS, LED_MODES, keyboardOptions } from '../../runtime/keyboard-styles.mjs';
 import { applyLandmarkGlow, kitGlowBoost } from '../../runtime/landmark-look.mjs';
 import { paletteRows } from '../../runtime/shop-look.mjs';
+import { createStreetLampLook } from '../../runtime/signal-look.mjs';
 import { kitLightmap, previewKitFiles, shopMaterials } from '../../runtime/three-shop.mjs';
 import { catalogSection, pageHref, sectionKits } from './catalog.mjs';
 import {
@@ -29,7 +29,7 @@ const SPIN_SPEED = 0.35;
 const byId = (id) => document.getElementById(id);
 const count = (value) => value.toLocaleString('vi-VN');
 
-function partStage(source, environment) {
+function partStage(source, renderer) {
   const group = new THREE.Group();
   const model = source.clone(true);
   model.traverse((mesh) => {
@@ -39,7 +39,7 @@ function partStage(source, environment) {
   });
   group.add(model);
   const scene = new THREE.Scene();
-  studioLights(THREE, scene, environment);
+  studioLights(THREE, scene, renderer);
   scene.add(group);
   const box = new THREE.Box3().setFromObject(model);
   const size = box.getSize(new THREE.Vector3());
@@ -100,7 +100,6 @@ async function main() {
     document.body.dataset.ready = 'failed';
     return;
   }
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
   const [config, recipeIds, keyboards] = await Promise.all([
@@ -127,11 +126,6 @@ async function main() {
     ),
   );
   const rows = paletteRows(config.palette);
-  const environment = new THREE.PMREMGenerator(renderer).fromScene(
-    new RoomEnvironment(),
-    0.04,
-  ).texture;
-
   const query = new URLSearchParams(window.location.search);
   const state = {
     recipeId: recipeIds.includes(query.get('recipe')) ? query.get('recipe') : recipeIds[0],
@@ -153,7 +147,7 @@ async function main() {
       for (const part of slot.parts) {
         const source = kits[group.kit].scene.getObjectByName(part.name);
         if (!source) continue;
-        const stage = partStage(source, environment);
+        const stage = partStage(source, renderer);
         const shops = shopsUsing(recipes, recipeIds, part.slot, part.variant);
         const view = element('div', { class: 'part-view' });
         const node = element('article', { class: 'part', 'data-part': part.name }, [
@@ -201,8 +195,11 @@ async function main() {
   }
 
   let materialSets = {};
+  let lampLooks = [];
   const vacantNotice = kits['alley-parts.glb'] ? vacancyNoticeMaterial(THREE) : null;
   function paint() {
+    for (const look of lampLooks) look.dispose();
+    lampLooks = [];
     for (const set of Object.values(materialSets)) {
       for (const material of Object.values(set)) {
         material.map?.dispose();
@@ -224,6 +221,7 @@ async function main() {
       ]),
     );
     applyLandmarkGlow(materialSets['landmark-parts.glb']?.glow, rows);
+    applyLandmarkGlow(materialSets['tower-parts.glb']?.glow, rows);
     const chosen = recipes[state.recipeId].variants;
     for (const card of cards) {
       const set = materialSets[card.kit];
@@ -233,6 +231,7 @@ async function main() {
         mesh.material =
           row === 'decal' && card.slot === 'notice' ? vacantNotice : (set[row] ?? set.surface);
       });
+      lampLooks.push(createStreetLampLook(THREE, card.group));
       card.node.dataset.chosen = String(chosen[card.slot] === card.variant);
     }
     stale = true;

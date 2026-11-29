@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import type { PlayerState } from '@netverse/game-shared/movement';
 
 export type QualityLevel = 'low' | 'medium' | 'high';
 
@@ -23,11 +24,13 @@ export interface SceneState {
   lost: boolean;
   ready: boolean;
   face: boolean;
+  seatReady: boolean;
 }
 
 export interface RecipeOption {
   id: string;
   name: string;
+  accent?: string;
 }
 
 export interface SeatDenial {
@@ -35,7 +38,12 @@ export interface SeatDenial {
   reason: 'occupied' | 'too_far' | 'no_balance';
 }
 
-export interface SeatingState {
+export interface SeatPending {
+  seatId: string;
+  action: 'sit' | 'leave';
+}
+
+export interface RoomSeating {
   available: boolean;
   seated: string | null;
   taken: string[];
@@ -43,13 +51,40 @@ export interface SeatingState {
   error: string | null;
 }
 
+export interface SeatingState extends RoomSeating {
+  pending: SeatPending | null;
+}
+
+export interface RentalRequest {
+  readonly seatId: string;
+  readonly from: PlayerState;
+}
+
+export interface SeatSession {
+  readonly seatId: string;
+  readonly endsAt: number;
+  readonly offset: number;
+}
+
+export type SessionEndReason = 'expired' | 'left';
+
 export const NO_ROOM: SeatingState = {
   available: false,
   seated: null,
   taken: [],
   denied: null,
   error: null,
+  pending: null,
 };
+
+function pendingAfter(pending: SeatPending | null, room: RoomSeating): SeatPending | null {
+  if (!pending || !room.available || room.error) return null;
+  if (pending.action === 'sit') {
+    const answered = room.seated === pending.seatId || room.denied?.seatId === pending.seatId;
+    return answered ? null : pending;
+  }
+  return room.seated === pending.seatId ? pending : null;
+}
 
 export interface ShopState {
   stats: SceneStats;
@@ -58,9 +93,15 @@ export interface ShopState {
   error: string | null;
   nearbySeat: string | null;
   seating: SeatingState;
+  rentalConfirmation: RentalRequest | null;
+  session: SeatSession | null;
 }
 
 export const DEFAULT_RECIPE = 'tim-neon';
+
+export function remainingSeconds(endsAt: number, now: number, offset: number): number {
+  return Math.max(0, Math.floor((endsAt - now - offset) / 1000));
+}
 
 export function initialShopState(recipeId = DEFAULT_RECIPE): ShopState {
   return {
@@ -74,11 +115,14 @@ export function initialShopState(recipeId = DEFAULT_RECIPE): ShopState {
       lost: false,
       ready: false,
       face: false,
+      seatReady: false,
     },
     recipes: [],
     error: null,
     nearbySeat: null,
     seating: NO_ROOM,
+    rentalConfirmation: null,
+    session: null,
   };
 }
 
@@ -100,9 +144,54 @@ export const shopSlice = createSlice({
     },
     nearbySeatChanged(state, action: PayloadAction<string | null>) {
       state.nearbySeat = action.payload;
+      if (state.rentalConfirmation && state.rentalConfirmation.seatId !== action.payload) {
+        state.rentalConfirmation = null;
+      }
     },
-    seatingChanged(state, action: PayloadAction<SeatingState>) {
-      state.seating = action.payload;
+    seatingChanged(state, action: PayloadAction<RoomSeating>) {
+      const { available, seated, taken, denied, error } = action.payload;
+      state.seating = {
+        available,
+        seated,
+        taken,
+        denied,
+        error,
+        pending: pendingAfter(state.seating.pending, action.payload),
+      };
+    },
+    rentalConfirmationRequested(state, action: PayloadAction<RentalRequest>) {
+      if (state.seating.pending) return;
+      state.rentalConfirmation = action.payload;
+    },
+    seatLeaveRequested(state) {
+      if (state.seating.pending || !state.seating.seated) return;
+      state.seating.pending = { seatId: state.seating.seated, action: 'leave' };
+    },
+    seatRequestTimedOut(state, action: PayloadAction<SeatPending>) {
+      const pending = state.seating.pending;
+      if (pending?.seatId === action.payload.seatId && pending.action === action.payload.action) {
+        state.seating.pending = null;
+      }
+    },
+    rentalConfirmationCancelled(state) {
+      state.rentalConfirmation = null;
+    },
+    sessionChanged(state, action: PayloadAction<SeatSession | null>) {
+      state.session = action.payload;
+    },
+    sessionEnded: {
+      reducer(state) {
+        state.session = null;
+      },
+      prepare: (reason: SessionEndReason) => ({ payload: reason }),
+    },
+    rentalConfirmationAccepted: {
+      reducer(state, action: PayloadAction<RentalRequest>) {
+        state.rentalConfirmation = null;
+        if (state.seating.pending) return;
+        state.seating.pending = { seatId: action.payload.seatId, action: 'sit' };
+      },
+      prepare: (request: RentalRequest) => ({ payload: request }),
     },
     useRequested() {},
     recipeRequested: {
@@ -123,6 +212,13 @@ export const {
   errorRaised,
   nearbySeatChanged,
   seatingChanged,
+  rentalConfirmationRequested,
+  rentalConfirmationCancelled,
+  rentalConfirmationAccepted,
+  seatLeaveRequested,
+  seatRequestTimedOut,
+  sessionChanged,
+  sessionEnded,
   useRequested,
   recipeRequested,
   qualityRequested,

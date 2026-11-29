@@ -74,7 +74,8 @@
       "park-parts.glb",
       "landmark-parts.glb",
       "alley-parts.glb",
-      "midrise-parts.glb"
+      "road-parts.glb",
+      "tower-parts.glb"
     ],
     "pages": [
       {

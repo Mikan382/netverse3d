@@ -289,6 +289,10 @@
           </dl>
         </section>
         <section>
+          <h2>Đang chờ</h2>
+          <dl id="pendingOut"></dl>
+        </section>
+        <section>
           <h2>Dữ liệu khối <small>hợp đồng street-block.v1</small></h2>
           <pre id="blockOut"></pre>
         </section>
@@ -305,8 +309,6 @@
       import { kitAnchors, paletteRows } from '../runtime/shop-look.mjs';
       import {
         EMISSIVE_SCALE,
-        NIGHT_SKY,
-        OUTDOOR_LIGHTING,
         WEATHER_CONFIG,
         WEATHER_STATES,
         applyQualityLevel,
@@ -317,10 +319,10 @@
         getWeatherAtTime,
         isHolidayFireworks,
         roadLane,
-        setupOutdoorEnvironment,
         sidewalkWaypoints,
         streetPlan,
       } from '../runtime/street-look.mjs';
+      import { applyLighting, lightingFor } from '../runtime/lighting.mjs';
       import { kitLightmap, shopMaterials } from '../runtime/three-shop.mjs';
       import {
         createTrafficLane,
@@ -330,6 +332,7 @@
       import { createVehicle } from '../runtime/vehicle-look.mjs';
       import { buildStreet } from '../runtime/street-instancing.mjs';
       import { createJunctionPlan, signalStateAt } from '../runtime/signal-phases.mjs';
+      import { cityPlan, junctionPlanFor, stopLinesFor } from '../runtime/city-map.mjs';
       import { createSignalLook } from '../runtime/signal-look.mjs';
 
       const $ = (id) => document.getElementById(id);
@@ -342,9 +345,6 @@
         $('noGL').hidden = false;
         throw new Error('WebGL unavailable');
       }
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.0;
-
       async function fetchJson(url) {
         const response = await fetch(url);
         if (!response.ok) throw new Error(`${url} returned ${response.status}`);
@@ -384,6 +384,37 @@
           ]),
         ),
       );
+      const mapId = new URLSearchParams(location.search).get('map') ?? 'khu-mau';
+      if (mapId !== 'khu-mau') {
+        const error = new RangeError(`Unknown city map: ${mapId}`);
+        showDataError(error);
+        throw error;
+      }
+      const cityMap = await fetchJson(`../city-maps/${mapId}.json`).catch((error) => {
+        showDataError(error);
+        throw error;
+      });
+      for (const item of cityPlan(cityMap, { blocks }).pendingPlacements) {
+        const name = document.createElement('dt');
+        const status = document.createElement('dd');
+        name.textContent = `${item.kit} / ${item.slot}`;
+        status.textContent = `chờ #${item.issue}`;
+        $('pendingOut').append(name, status);
+      }
+      const district = cityMap.districts[0];
+      const junction = district.junctions[0];
+      const primaryBlock = district.blocks.find((entry) => entry.ref === 'hem-mau');
+      const blockOrigin = [
+        (district.origin[0] + primaryBlock.at[0] + (blocks['hem-mau'].cells[0] - 1) / 2) *
+          cityMap.grid,
+        (district.origin[1] + primaryBlock.at[1] + (blocks['hem-mau'].cells[1] - 1) / 2) *
+          cityMap.grid,
+      ];
+      const junctionPosition = [
+        (district.origin[0] + junction.at[0]) * cityMap.grid - blockOrigin[0],
+        (district.origin[1] + junction.at[1]) * cityMap.grid - blockOrigin[1],
+      ];
+      const westArm = junction.arms.find((arm) => arm.id === 'west');
       const loader = new GLTFLoader();
       const kit = await loader.loadAsync('../exported/street-parts.glb');
       const vehicleKit = await loader.loadAsync('../exported/vehicle-parts.glb');
@@ -391,8 +422,6 @@
       const anchors = kitAnchors(kit.parser.json);
 
       const scene = new THREE.Scene();
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      setupOutdoorEnvironment(THREE, scene, renderer, { pmrem });
       const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 160);
       const controls = new OrbitControls(camera, canvas);
       controls.enableDamping = true;
@@ -411,14 +440,21 @@
         sceneTriangles = renderer.info.render.triangles;
       };
       composer.addPass(scenePass);
+      const streetPreset = lightingFor('street-night');
       const bloom = new UnrealBloomPass(
         new THREE.Vector2(1, 1),
-        OUTDOOR_LIGHTING.bloom.strength,
-        OUTDOOR_LIGHTING.bloom.radius,
-        OUTDOOR_LIGHTING.bloom.threshold,
+        streetPreset.bloom.strength,
+        streetPreset.bloom.radius,
+        streetPreset.bloom.threshold,
       );
       composer.addPass(bloom);
       composer.addPass(new OutputPass());
+      const lightingHandle = applyLighting(THREE, {
+        scene,
+        renderer,
+        preset: streetPreset,
+        bloomPass: bloom,
+      });
 
       const streetGroup = new THREE.Group();
       const vehicleGroup = new THREE.Group();
@@ -460,13 +496,7 @@
       let movingVehicles = [];
       let plan = [];
       let signalLooks = [];
-      const junctionPlan = createJunctionPlan({
-        arms: ['west', 'north'],
-        green: 8,
-        yellow: 2,
-        allRed: 3,
-        crossings: [{ id: 'west', conflictingArms: ['west'] }],
-      });
+      const junctionPlan = createJunctionPlan(junctionPlanFor(junction));
       const clock = new THREE.Clock();
       let currentWeather = WEATHER_STATES.clear;
 
@@ -525,7 +555,11 @@
           duration: 16,
           count: 2,
           lateralOffset: 0.55,
-          stopLines: [{ distance: 10, arm: 'west', plan: junctionPlan }],
+          stopLines: stopLinesFor(
+            cityMap,
+            { points: roadLane(block).map(([x, z]) => [x + blockOrigin[0], z + blockOrigin[1]]) },
+            junctionPlan,
+          ),
         });
         for (const [index, part] of ['car_a', 'motorbike_b'].entries()) {
           const vehicle = createVehicle(
@@ -628,9 +662,18 @@
             THREE,
             kit.scene,
             [
-              { part: 'road_a', position: [10, 0, 4], yaw: 0 },
-              { part: 'road_a', position: [10, 0, 0], yaw: Math.PI / 2 },
-              { part: 'road_a', position: [10, 0, 8], yaw: Math.PI / 2 },
+              { part: 'road_a', position: [junctionPosition[0], 0, junctionPosition[1]], yaw: 0 },
+              ...junction.arms
+                .filter((arm) => arm.id === 'north' || arm.id === 'south')
+                .map((arm) => ({
+                  part: 'road_a',
+                  position: [
+                    junctionPosition[0],
+                    0,
+                    junctionPosition[1] + (arm.id === 'north' ? -cityMap.grid : cityMap.grid),
+                  ],
+                  yaw: Math.PI / 2,
+                })),
             ],
             materials,
             { instance: instanceStreet },
@@ -640,8 +683,24 @@
           THREE,
           trafficKit.scene,
           [
-            { part: 'signal_a', position: [4.6, 0.15, 1.9], yaw: -Math.PI / 2 },
-            { part: 'walk_a', position: [3.1, 0.15, 1.9], yaw: 0 },
+            {
+              part: 'signal_a',
+              position: [
+                junctionPosition[0] - westArm.stopLine + 0.6,
+                0.15,
+                junctionPosition[1] - 2.1,
+              ],
+              yaw: -Math.PI / 2,
+            },
+            {
+              part: 'walk_a',
+              position: [
+                junctionPosition[0] - westArm.stopLine - 0.9,
+                0.15,
+                junctionPosition[1] - 2.1,
+              ],
+              yaw: 0,
+            },
           ],
           materials,
           { instance: instanceStreet },
@@ -713,13 +772,7 @@
           vehicleMaterials.surface.aoMapIntensity = state.ao ? 1 : 0;
         }
         if (name === 'fog') {
-          scene.fog = state.fog
-            ? new THREE.Fog(
-                OUTDOOR_LIGHTING.fog.color,
-                OUTDOOR_LIGHTING.fog.near,
-                OUTDOOR_LIGHTING.fog.far,
-              )
-            : null;
+          lightingHandle.update({ fog: state.fog ? (currentWeather.fog ?? null) : null });
         }
         if (name === 'fireworks') {
           fireworks.setEnabled(state.fireworks);
@@ -798,7 +851,9 @@
           currentWeather = applyQualityLevel(target, state.quality);
         }
 
-        applyWeatherToOutdoor(scene, currentWeather, { renderer, materials });
+        const weatherLighting = state.fog ? currentWeather : { ...currentWeather, fog: null };
+        lightingHandle.update({ fog: weatherLighting.fog ?? null });
+        applyWeatherToOutdoor(lightingHandle, weatherLighting, { materials });
         rain.update(camera, delta, currentWeather);
         if (fireworks) fireworks.update(delta);
         updateTraffic(elapsed);

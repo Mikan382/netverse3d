@@ -1,5 +1,6 @@
 'use client';
 
+import { Panel, Select, Text } from '@netverse/ui/react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   QUALITY_LEVELS,
@@ -27,57 +28,60 @@ export default function Hud() {
   const error = useSelector((state: RootState) => state.shop.error);
   const warn = Boolean(error) || scene.lost;
   return (
-    <div className={styles.hud} role="status">
+    <Panel
+      as="div"
+      className={styles.hud}
+      role="status"
+      shape="notch"
+      cut="sm"
+      tone="cyan"
+      duo="magenta"
+    >
       <div className={styles.stats}>
-        <span>
-          {vi.hud.fps}
-          <b>{stats.fps}</b>
-        </span>
-        <span>
-          {vi.hud.calls}
-          <b>{stats.calls}</b>
-        </span>
-        <span>
-          {vi.hud.triangles}
-          <b>{stats.triangles.toLocaleString('vi-VN')}</b>
-        </span>
+        <Text as="span" variant="meta" data-hud-stat="fps">
+          {vi.hud.fps}{' '}
+          <Text as="strong" variant="value" className={styles.counter}>
+            {stats.fps}
+          </Text>
+        </Text>
+        <Text as="span" variant="meta" data-hud-stat="calls">
+          {vi.hud.calls}{' '}
+          <Text as="strong" variant="value" className={styles.counter}>
+            {stats.calls}
+          </Text>
+        </Text>
+        <Text as="span" variant="meta" data-hud-stat="triangles">
+          {vi.hud.triangles}{' '}
+          <Text as="strong" variant="value">
+            {stats.triangles.toLocaleString('vi-VN')}
+          </Text>
+        </Text>
       </div>
-      <label className={styles.field}>
-        {vi.hud.shop}
-        <select
-          className={styles.select}
+      <div className={styles.fields}>
+        <Select
+          label={vi.hud.shop}
           value={scene.recipeId}
-          onChange={(event) => {
-            dispatch(recipeRequested(event.target.value));
-            event.target.blur();
+          options={recipes.map((recipe) => ({ value: recipe.id, label: recipe.name }))}
+          onValueChange={(value) => {
+            dispatch(recipeRequested(value));
           }}
-        >
-          {recipes.map((recipe) => (
-            <option key={recipe.id} value={recipe.id}>
-              {recipe.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        {vi.hud.quality}
-        <select
-          className={styles.select}
+          returnFocus={false}
+          data-hud-shop
+        />
+        <Select
+          label={vi.hud.quality}
           value={scene.quality}
-          onChange={(event) => {
-            if (isQualityLevel(event.target.value)) dispatch(qualityRequested(event.target.value));
+          options={QUALITY_LEVELS.map((level) => ({ value: level, label: vi.quality[level] }))}
+          onValueChange={(value) => {
+            if (isQualityLevel(value)) dispatch(qualityRequested(value));
           }}
-        >
-          {QUALITY_LEVELS.map((level) => (
-            <option key={level} value={level}>
-              {vi.quality[level]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className={styles.status} data-tone={warn ? 'warn' : 'ok'}>
-        {statusOf(scene, error)}
+          returnFocus={false}
+          data-hud-quality
+        />
       </div>
-    </div>
+      <Text variant="meta" tone={warn ? 'error' : 'info'}>
+        {statusOf(scene, error)}
+      </Text>
+    </Panel>
   );
 }

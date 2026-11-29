@@ -1,5 +1,5 @@
-import ShopView from './shop-view.tsx';
+import GameRoot from './game-root.tsx';
 
 export default function Page() {
-  return <ShopView />;
+  return <GameRoot />;
 }

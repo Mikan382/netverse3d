@@ -22,6 +22,7 @@ import {
   createFireworksSystem,
   getHolidayEvent,
   isHolidayFireworks,
+  isRoadSurfacePart,
   sidewalkPlacements,
   sidewalkWaypoints,
   streetPlan,
@@ -298,18 +299,15 @@ test('setupOutdoorEnvironment gán nền, sương và môi trường phản chi�
   assert.equal(renderer.toneMappingExposure, OUTDOOR_LIGHTING.exposure);
   assert.ok(result.hemisphere);
   assert.ok(result.moon);
+  assert.equal(result.update({ environment: { source: 'none', intensity: 0 } }), result.handle);
+  assert.equal(result.preset.environment.source, 'none');
+  assert.equal(result.envTexture, null);
+  assert.equal(scene.environment, null);
 });
 
-test('applyWeatherToOutdoor cập nhật sương, phơi sáng và độ nhám mặt đường', () => {
-  const scene = {
-    fog: {
-      color: { set: (c) => (scene.fog.colorHex = c) },
-      near: 16,
-      far: 90,
-    },
-    environmentIntensity: 0.45,
-  };
-  const renderer = { toneMappingExposure: 1.0 };
+test('applyWeatherToOutdoor gửi bộ thay đổi qua handle và cập nhật độ nhám mặt đường', () => {
+  let change;
+  const handle = { update: (next) => (change = next) };
   const materials = {
     surface: { roughness: 0.85 },
   };
@@ -321,14 +319,44 @@ test('applyWeatherToOutdoor cập nhật sương, phơi sáng và độ nhám m�
     wetness: 1.0,
   };
 
-  applyWeatherToOutdoor(scene, weather, { renderer, materials });
+  applyWeatherToOutdoor(handle, weather, { materials });
 
-  assert.equal(scene.fog.colorHex, '#1a122c');
-  assert.equal(scene.fog.near, 8);
-  assert.equal(scene.fog.far, 55);
-  assert.equal(scene.environmentIntensity, 0.35);
-  assert.equal(renderer.toneMappingExposure, 0.88);
+  assert.deepEqual(change, {
+    fog: weather.fog,
+    environment: { intensity: weather.environmentIntensity },
+    exposure: weather.exposure,
+  });
   assert.equal(materials.surface.roughness, 0.15);
+});
+
+test('isRoadSurfacePart nhận diện mặt đường hẻm, làn đường lớn và mặt nút giao', () => {
+  for (const name of [
+    'road_a',
+    'road_b',
+    'road_c',
+    'road_a_01',
+    'road_b_03_1',
+    'lane_a',
+    'lane_b',
+    'lane_c',
+    'lane_a_01',
+    'lane_c_04_2',
+    'junction_a',
+    'junction_b_02',
+  ]) {
+    assert.equal(isRoadSurfacePart(name), true, `${name} phải được nhận là mặt đường`);
+  }
+  for (const name of [
+    'verge_a',
+    'median_a',
+    'median_b',
+    'mark_a',
+    'mark_d',
+    'sidewalk_a',
+    'lamp_a',
+  ]) {
+    assert.equal(isRoadSurfacePart(name), false, `${name} không phải mặt nhựa đường`);
+  }
 });
 
 test('street-look tái xuất các hàm pháo hoa và lịch sự kiện lễ Tết', () => {
