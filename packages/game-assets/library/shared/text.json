@@ -45,7 +45,8 @@
       "landmark-parts.glb": "Hai tháp điểm nhấn",
       "alley-parts.glb": "Đồ hẻm",
       "road-parts.glb": "Đường lớn",
-      "tower-parts.glb": "Module toà nhà"
+      "tower-parts.glb": "Module toà nhà",
+      "lighting-probes.glb": "Tham chiếu ánh sáng"
     },
     "slots": {
       "lane": "Làn đường lớn",
@@ -159,7 +160,10 @@
       "tower_apartment": "Tầng chung cư có ban công",
       "tower_office": "Tầng văn phòng băng kính",
       "tower_garage": "Lối xuống hầm xe",
-      "tower_housing_roof": "Mái chung cư và văn phòng"
+      "tower_housing_roof": "Mái chung cư và văn phòng",
+      "probe_gray": "Cầu xám chuẩn",
+      "probe_chrome": "Cầu kim loại chuẩn",
+      "probe_ground": "Mặt đất chuẩn"
     },
     "variantNames": {
       "cart_a": "Xe bánh mì",

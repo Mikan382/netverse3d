@@ -1067,6 +1067,28 @@
           }
         }
       }
+    },
+    {
+      "file": "lighting-probes.glb",
+      "source": "lighting-probes.blend",
+      "generator": "pipeline/make_lighting_probes.py",
+      "slots": {
+        "probe_gray": {
+          "variants": ["a"],
+          "maxTriangles": 1500,
+          "size": [0.71, 0.71, 0.71]
+        },
+        "probe_chrome": {
+          "variants": ["a"],
+          "maxTriangles": 1500,
+          "size": [0.71, 0.71, 0.71]
+        },
+        "probe_ground": {
+          "variants": ["a"],
+          "maxTriangles": 24,
+          "size": [12.01, 0.11, 12.01]
+        }
+      }
     }
   ],
   "scenes": [
