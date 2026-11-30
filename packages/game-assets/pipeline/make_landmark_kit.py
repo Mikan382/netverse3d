@@ -4,13 +4,16 @@ import sys
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from hero_city_landmarks import build_landmark_parts
+from hero_city_landmarks import BUNDLED, CRESCENT, build_landmark_parts
 from hero_kit import MATERIAL_ORDER, anchor, bake_isolated, finish_hero
 
 OUTPUT = sys.argv[sys.argv.index('--') + 1]
 COLLISIONS = {
-    'crescent_podium_a': ((0, 0, 2.25), (17, 14, 2.25)),
-    'bundled_podium_a': ((0, 0, 2.25), (23, 17, 2.25)),
+    name: ((0, 0, 2.25), (width / 2, depth / 2, 2.25))
+    for name, (width, depth) in (
+        ('crescent_podium_a', CRESCENT['podium']),
+        ('bundled_podium_a', BUNDLED['podium']),
+    )
 }
 
 

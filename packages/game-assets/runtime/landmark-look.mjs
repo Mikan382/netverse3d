@@ -25,8 +25,8 @@ export function applyLandmarkGlow(glow, rows) {
 }
 
 export const LANDMARK_VIEWS = {
-  'Chân tháp Vành Mây': { position: [16, 1.65, 29], target: [0, 11, 5] },
+  'Chân tháp Vành Mây': { position: [12, 1.65, 43], target: [0, 3, 23] },
   'Vành Mây tầm trung': { position: [42, 84, 91], target: [0, 101, 0] },
-  'Chân tháp Nhịp Trời': { position: [18, 1.65, 36], target: [0, 13, 8] },
+  'Chân tháp Nhịp Trời': { position: [14, 1.65, 52], target: [0, 3, 30] },
   'Nhịp Trời tầm trung': { position: [52, 95, 105], target: [2, 115, 0] },
 };

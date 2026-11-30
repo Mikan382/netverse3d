@@ -751,7 +751,7 @@
         "crescent_shaft": {
           "variants": ["a"],
           "maxTriangles": 12200,
-          "size": [48, 175, 38],
+          "size": [59, 258.1, 45.1],
           "lod": {
             "suffix": "low",
             "distance": 190,
@@ -761,13 +761,13 @@
         "crescent_podium": {
           "variants": ["a"],
           "maxTriangles": 850,
-          "size": [48.1, 4.6, 44.1],
+          "size": [76.1, 4.6, 66.1],
           "anchors": ["collision_main"]
         },
         "bundled_shaft": {
           "variants": ["a"],
           "maxTriangles": 13500,
-          "size": [44, 230, 36],
+          "size": [53.1, 456.8, 53.1],
           "lod": {
             "suffix": "low",
             "distance": 190,
@@ -777,7 +777,7 @@
         "bundled_podium": {
           "variants": ["a"],
           "maxTriangles": 850,
-          "size": [60.1, 4.6, 50.1],
+          "size": [80.1, 4.6, 82.1],
           "anchors": ["collision_main"]
         }
       }
