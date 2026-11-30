@@ -1,0 +1,75 @@
+{
+  "samples": [
+    {
+      "id": "bundled",
+      "shaftNear": {
+        "triangles": 944,
+        "calls": 1,
+        "size": [
+          53,
+          456.75,
+          53
+        ]
+      },
+      "shaftFar": {
+        "triangles": 416,
+        "calls": 1,
+        "size": [
+          53,
+          456.75,
+          53
+        ]
+      },
+      "podium": {
+        "triangles": 768,
+        "calls": 2,
+        "size": [
+          80,
+          4.5,
+          82
+        ]
+      },
+      "actorHeight": 1.8396643238083925,
+      "lod": {
+        "near": 0,
+        "far": 1
+      }
+    },
+    {
+      "id": "crescent",
+      "shaftNear": {
+        "triangles": 1264,
+        "calls": 1,
+        "size": [
+          58.70000076293945,
+          258.04998779296875,
+          45
+        ]
+      },
+      "shaftFar": {
+        "triangles": 304,
+        "calls": 1,
+        "size": [
+          58.70000076293945,
+          258.04998779296875,
+          45
+        ]
+      },
+      "podium": {
+        "triangles": 768,
+        "calls": 2,
+        "size": [
+          76,
+          4.5,
+          66
+        ]
+      },
+      "actorHeight": 1.8396643238083925,
+      "lod": {
+        "near": 0,
+        "far": 1
+      }
+    }
+  ],
+  "errors": []
+}
