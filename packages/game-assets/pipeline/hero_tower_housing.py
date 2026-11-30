@@ -1,3 +1,8 @@
+from math import pi
+
+from mathutils import Matrix
+
+from facade_grid import facade_grid
 from hero_kit import ALL_ROWS, HeroPart
 from hero_solid import rbox as solid_box
 from hero_tower_geometry import facade_box, remove_floor_bottoms
@@ -16,11 +21,11 @@ def facade(name, row, low):
     return part
 
 
-def build_apartment(low=False):
+def build_apartment(low=False, seed=17):
     part = facade('midrise_floor_a', 'wall', low)
-    for x in (-0.93, 0.93):
-        rbox(part, (x, -0.024, 2.23), (1.35, 0.055, 2.2), 'body', radius=0.025)
-        rbox(part, (x, -0.060, 2.23), (1.20, 0.025, 2.04), 'screen' if x < 0 else 'soft')
+    facade_grid(part, 3.35, 2.2, 3, 1, style='punched',
+                seed=seed, origin=(0, -0.15, 1.13),
+                rotation=Matrix.Rotation(pi, 3, 'Z'), low=low)
     rbox(part, (0, -0.51, 0.86), (3.76, 1.04, 0.19), 'top', radius=0.04)
     rbox(part, (0, -1.03, 1.48), (3.76, 0.07, 0.07), 'metal')
     for x in (-1.79, -0.89, 0, 0.89, 1.79):
@@ -30,16 +35,10 @@ def build_apartment(low=False):
     return part
 
 
-def build_office(low=False):
+def build_office(low=False, seed=17):
     part = facade('midrise_floor_b', 'wall', low)
-    for z in (1.16, 2.51):
-        rbox(part, (0, -0.08, z), (3.86, 0.16, 1.09), 'metal', radius=0.025)
-        count = 2 if low else 4
-        for index in range(count):
-            width = 3.72 / count
-            x = (index - (count - 1) / 2) * width
-            rbox(part, (x, -0.176, z), (width - 0.07, 0.044, 0.93), 'screen' if index % 3 == 1 else 'soft')
-        rbox(part, (0, -0.17, z + 0.57), (3.92, 0.34, 0.13), 'trim')
+    facade_grid(part, 3.86, 2.75, 3, 2, seed=seed,
+                origin=(0, -0.17, 0.65), rotation=Matrix.Rotation(pi, 3, 'Z'), low=low)
     return part
 
 
@@ -80,7 +79,7 @@ def build_housing_parts():
     for low in (False, True):
         for slot, builder in (('apartment', build_apartment), ('office', build_office), ('garage', build_garage)):
             for variant in (('a',) if slot == 'garage' else ('a', 'b')):
-                part = builder(low)
+                part = builder(low) if slot == 'garage' else builder(low, seed=17 if variant == 'a' else 91)
                 part.name = f'tower_{slot}_{variant}' + ('_low' if low else '')
                 for vertex in part.bm.verts:
                     vertex.co.x = -vertex.co.x

@@ -331,6 +331,7 @@
       import { TOWER_EXAMPLES, MIDRISE_EXAMPLES, towerPlan } from '../runtime/tower-plan.mjs';
       import { PARK_EXHIBIT } from '../runtime/park-look.mjs';
       import { kitAnchors, paletteRows } from '../runtime/shop-look.mjs';
+      import { kitFacadeTexture } from '../runtime/facade-look.mjs';
       import { kitLightmap, previewKitFiles, shopMaterials } from '../runtime/three-shop.mjs';
       import { legendTextures } from '../runtime/keyboard-legends.mjs';
       import { createStreetLampLook } from '../runtime/signal-look.mjs';
@@ -338,6 +339,24 @@
       const $ = (id) => document.getElementById(id);
       const UP = new THREE.Vector3(0, 1, 0);
       const SETS = {
+        'Ba kiểu mặt tiền': [
+          ['tower_facade_a', [-6, 0, 0], 0],
+          ['tower_facade_b', [0, 0, 0], 0],
+          ['tower_facade_c', [6, 0, 0], 0],
+          ['player', [-2.4, 0, -1.2], 0],
+        ],
+        'Mặt tiền kính': [
+          ['tower_facade_a', [0, 0, 0], 0],
+          ['player', [3, 0, -1], 0],
+        ],
+        'Mặt tiền cửa sổ lõm': [
+          ['tower_facade_b', [0, 0, 0], 0],
+          ['player', [3, 0, -1], 0],
+        ],
+        'Mặt tiền lam dọc': [
+          ['tower_facade_c', [0, 0, 0], 0],
+          ['player', [3, 0, -1], 0],
+        ],
         'Ba toà nhà tầm trung': [
           ...MIDRISE_EXAMPLES.flatMap((recipe) =>
             towerPlan(recipe).map((placement) => [...placement, recipe.palette]),
@@ -951,6 +970,7 @@
             shopMaterials(THREE, recipes[state.recipeId], rows, {
               glowBoost: kitGlowBoost(file, state.glow),
               lightmap: kitLightmap(gltf.scene),
+              facade: kitFacadeTexture(gltf.scene),
               lightmapIntensity: state.ao ? 1 : 0,
               legends,
             }),
@@ -961,6 +981,7 @@
           const set = shopMaterials(THREE, recipes[recipe.palette], rows, {
             glowBoost: kitGlowBoost('tower-parts.glb', state.glow),
             lightmap: kitLightmap(kits['tower-parts.glb'].scene),
+            facade: kitFacadeTexture(kits['tower-parts.glb'].scene),
             lightmapIntensity: state.ao ? 1 : 0,
             legends,
           });
@@ -1128,6 +1149,10 @@
           if (lod) {
             clone.addLevel(model, 0);
             clone.addLevel(partClone(`${name}_${lod.suffix}`, palette), lod.distance, 0.05);
+            clone.autoUpdate = !['near', 'far'].includes(query.get('lod'));
+            clone.levels.forEach(({ object }, index) => {
+              object.visible = index === (query.get('lod') === 'far' ? 1 : 0);
+            });
           }
           clone.position.set(...position);
           clone.rotation.y = yaw;
