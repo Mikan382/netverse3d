@@ -216,6 +216,7 @@
         <div id="meter">
           <span>lời gọi vẽ<b id="mCalls">0</b></span>
           <span>tam giác vẽ<b id="mTris">0</b></span>
+          <span id="towerMeter" hidden>ba toà<b id="mTower">0</b></span>
         </div>
       </div>
       <aside id="panel">
@@ -308,6 +309,8 @@
       import * as THREE from 'three';
       import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+      import { buildTower, disposeTower, towerRenderStats } from '../runtime/tower-assembly.mjs';
       import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
       import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
       import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -783,7 +786,16 @@
         renderer,
         new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }),
       );
-      composer.addPass(new RenderPass(scene, camera));
+      const scenePass = new RenderPass(scene, camera);
+      const renderScene = scenePass.render.bind(scenePass);
+      let sceneCalls = 0;
+      let sceneTriangles = 0;
+      scenePass.render = (...args) => {
+        renderScene(...args);
+        sceneCalls = renderer.info.render.calls;
+        sceneTriangles = renderer.info.render.triangles;
+      };
+      composer.addPass(scenePass);
       const studioPreset = lightingFor(
         new URLSearchParams(location.search).get('lighting') === 'street-night'
           ? 'street-night'
@@ -995,15 +1007,7 @@
       }
 
       function triangleCount(object) {
-        let total = 0;
-        object.traverse((mesh) => {
-          if (!mesh.isMesh) return;
-          const geometry = mesh.geometry;
-          total += geometry.index
-            ? geometry.index.count / 3
-            : geometry.attributes.position.count / 3;
-        });
-        return Math.round(total);
+        return towerRenderStats(object).triangles;
       }
 
       function placements() {
@@ -1090,9 +1094,34 @@
       function show() {
         for (const look of lampLooks) look.dispose();
         lampLooks = [];
+        for (const child of stageGroup.children) {
+          if (child.userData.towerBuilding) disposeTower(child);
+        }
         disposeGroup(stageGroup);
         stageGroup.rotation.y = 0;
+        const midrise =
+          state.selection.kind === 'set' && state.selection.name === 'Ba toà nhà tầm trung';
+        $('towerMeter').hidden = !midrise;
+        if (midrise) {
+          const kit = config.kits.find(({ file }) => file === 'tower-parts.glb');
+          for (const recipe of MIDRISE_EXAMPLES) {
+            const building = buildTower(
+              THREE,
+              kits[kit.file].scene,
+              recipe,
+              materialSets[kit.file + ':' + recipe.palette],
+              {
+                slots: kit.slots,
+                mergeGeometries,
+                lod: ['near', 'far'].includes(query.get('lod')) ? query.get('lod') : 'auto',
+              },
+            );
+            building.userData.towerBuilding = true;
+            stageGroup.add(building);
+          }
+        }
         for (const [name, position, yaw, palette] of placements()) {
+          if (midrise && name.startsWith('tower_')) continue;
           const model = partClone(name, palette);
           const lod = state.selection.kind === 'set' ? slotOf[name]?.spec.lod : null;
           const clone = lod ? new THREE.LOD() : model;
@@ -1312,8 +1341,23 @@
         controls.update();
         renderer.info.reset();
         composer.render();
-        $('mCalls').textContent = renderer.info.render.calls;
-        $('mTris').textContent = renderer.info.render.triangles.toLocaleString('vi-VN');
+        $('mCalls').textContent = sceneCalls;
+        $('mTris').textContent = sceneTriangles.toLocaleString('vi-VN');
+        $('iTris').textContent = triangleCount(stageGroup).toLocaleString('vi-VN');
+        if (!$('towerMeter').hidden) {
+          const stats = stageGroup.children
+            .filter((child) => child.userData.towerBuilding)
+            .map(towerRenderStats)
+            .reduce(
+              (sum, item) => ({
+                triangles: sum.triangles + item.triangles,
+                calls: sum.calls + item.calls,
+              }),
+              { triangles: 0, calls: 0 },
+            );
+          $('mTower').textContent =
+            `${stats.triangles.toLocaleString('vi-VN')} tam giác · ${stats.calls} lần vẽ`;
+        }
       });
     </script>
   </body>

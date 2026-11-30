@@ -20,3 +20,4 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: node packages/game-assets/tools/check.mjs --require-content
+      - run: node --test packages/game-assets/runtime/tower-budget.test.mjs

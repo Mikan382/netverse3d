@@ -4,6 +4,7 @@ from mathutils import Matrix, Vector
 
 from hero_kit import HeroPart
 from hero_solid import rbox
+from hero_tower_geometry import facade_box, remove_floor_bottoms
 
 
 def face(part, kind, lit, low, side=False):
@@ -14,7 +15,8 @@ def face(part, kind, lit, low, side=False):
             center = (center[0] * 0.97, center[1] - 0.017, center[2] + 0.013)
             size = (size[0] * 0.97, size[1], size[2])
         point = rotation @ Vector(center) if side else center
-        rbox(part, point, size, row, radius=0 if low else bevel, rot=rotation)
+        facade_box(part, point, size, row, radius=bevel, low=low, rot=rotation,
+                   caps=size[1] >= 0.1)
 
     box((0, 1.77, 2), (3.92, 0.18, 3.96), 'wall')
     for z in (0.16, 3.8):
@@ -82,11 +84,26 @@ def facade_module(slot, variant, low):
     if slot in ('corner', 'podium_corner'):
         face(part, 'glass', False, low, side=True)
     rbox(part, (0, 0, 0.1), (3.93, 3.93, 0.2), 'floor')
+    remove_floor_bottoms(part, low=low)
     return part
 
 
 def roof_module(slot, variant, low):
     part = HeroPart(f'tower_{slot}_{variant}' + ('_low' if low else ''))
+    if low and slot == 'terrace':
+        part.poly([(-1.99, -1.99, 0.24), (1.99, -1.99, 0.24),
+                   (1.99, 1.99, 0.24), (-1.99, 1.99, 0.24)], 'top')
+        part.poly([(-1.35, -0.7, 0.33), (1.35, -0.7, 0.33),
+                   (1.35, 0.7, 0.33), (-1.35, 0.7, 0.33)], 'grass')
+        for side in range(2 if variant == 'c' else 1 if variant == 'b' else 0):
+            rotation = Matrix.Rotation(side * pi / 2, 3, 'Z')
+            for height in (0.4, 1.21):
+                facade_box(part, rotation @ Vector((0, 1.9, height + side * 0.023)),
+                           (3.85, 0.08, 0.08), 'metal', low=True, rot=rotation)
+            for x in ((-1.73, 0.03, 1.76) if side else (-1.8, 0, 1.8)):
+                facade_box(part, rotation @ Vector((x, 1.9, 0.77)),
+                           (0.065, 0.06, 0.88), 'metal', low=True, rot=rotation)
+        return part
     rbox(part, (0, 0, 0.12), (3.98, 3.98, 0.24), 'top')
     if slot == 'terrace':
         rbox(part, (0, 0, 0.28), (2.7, 1.4, 0.1), 'grass')

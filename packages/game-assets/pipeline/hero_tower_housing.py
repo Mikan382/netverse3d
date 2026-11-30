@@ -1,10 +1,18 @@
 from hero_kit import ALL_ROWS, HeroPart
-from hero_solid import rbox
+from hero_solid import rbox as solid_box
+from hero_tower_geometry import facade_box, remove_floor_bottoms
+
+
+def rbox(part, center, size, row, radius=0, low=None):
+    low = getattr(part, 'low', False) if low is None else low
+    facade_box(part, center, size, row, radius=radius, low=low, front=-1,
+               caps=size[1] >= 0.1)
 
 
 def facade(name, row, low):
     part = HeroPart(name)
-    rbox(part, (0, 0.16, 2), (4, 0.32, 4), row, radius=0 if low else 0.015)
+    part.low = low
+    rbox(part, (0, 0.16, 2), (4, 0.32, 4), row, radius=0.015, low=low)
     return part
 
 
@@ -49,21 +57,21 @@ def build_garage(low=False):
 
 def build_roof(variant, low=False):
     part = HeroPart(f'midrise_roof_{variant}')
-    rbox(part, (0, 0, 0.09), (4, 4, 0.18), 'top')
+    solid_box(part, (0, 0, 0.09), (4, 4, 0.18), 'top')
     if variant == 'a':
         part.revolve((-0.92, 0.4, 0), 'z', [(0.66, 0.20, 'metal'), (0.66, 1.34, 'metal'),
                                              (0.46, 1.47, 'trim')], segments=8 if low else 16)
         for x in (0.38, 1.34):
-            rbox(part, (x, 0.1, 0.53), (0.72, 0.6, 0.7), 'body', radius=0.05)
+            solid_box(part, (x, 0.1, 0.53), (0.72, 0.6, 0.7), 'body', radius=0.05)
             for z in (() if low else (0.35, 0.52, 0.69)):
-                rbox(part, (x, -0.216, z), (0.53, 0.035, 0.045), 'metal')
+                solid_box(part, (x, -0.216, z), (0.53, 0.035, 0.045), 'metal')
     else:
         for x in (-1.4, 1.4):
             for y in (-1.23, 1.23):
-                rbox(part, (x, y, 0.79), (0.08, 0.08, 1.22), 'metal')
+                solid_box(part, (x, y, 0.79), (0.08, 0.08, 1.22), 'metal')
         for y in ((-1.2, 1.2) if low else (-1.2, 0, 1.2)):
             part.tube([(-1.4, y, 1.41), (1.4, y, 1.41)], 0.022, 'metal', sides=4)
-        rbox(part, (0.19, 0, 0.95), (0.68, 0.036, 0.88), 'trim')
+        solid_box(part, (0.19, 0, 0.95), (0.68, 0.036, 0.88), 'trim')
     return part
 
 
@@ -80,9 +88,10 @@ def build_housing_parts():
                 for face in part.bm.faces:
                     if variant == 'a' and face[part.row_layer] == ALL_ROWS.index('screen'):
                         face[part.row_layer] = ALL_ROWS.index('soft')
-                rbox(part, (0, 0, 0.12), (3.93, 3.93, 0.18), 'floor')
-                for x in (-1.94, 1.94):
-                    rbox(part, (x, 1.38, 2), (0.1, 1.14, 3.9), 'wall')
+                solid_box(part, (0, 0, 0.12), (3.93, 3.93, 0.18), 'floor')
+                for x in (() if low else (-1.94, 1.94)):
+                    solid_box(part, (x, 1.38, 2), (0.1, 1.14, 3.9), 'wall')
+                remove_floor_bottoms(part, low=low)
                 parts.append(part)
         for variant in ('a', 'b'):
             part = build_roof(variant, low)
