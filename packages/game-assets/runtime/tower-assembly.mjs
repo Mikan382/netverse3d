@@ -5,11 +5,14 @@ const REPEATED = /^tower_(apartment|office|corner|glass|louver|technical)_/;
 export function towerBatches(plan, primitivesByPart) {
   const repeated = new Map();
   const fixed = new Map();
+  const frequency = new Map();
+  for (const [part] of plan) frequency.set(part, (frequency.get(part) ?? 0) + 1);
   for (const [part, position, yaw] of plan) {
     const primitives = primitivesByPart[part];
     if (!primitives?.length) throw new Error(`kit has no geometry for ${part}`);
     for (const [index, primitive] of primitives.entries()) {
-      const instance = REPEATED.test(part);
+      const instance =
+        REPEATED.test(part) && (!part.startsWith('tower_technical_') || frequency.get(part) >= 8);
       const key = instance ? `${part}:${index}` : primitive.material;
       const groups = instance ? repeated : fixed;
       if (!groups.has(key))

@@ -919,10 +919,17 @@
     },
     {
       "file": "tower-parts.glb",
+      "dataTextures": ["facade-index-atlas"],
       "source": "parts-tower.blend",
       "generator": "pipeline/make_tower_kit.py",
       "lightmap": true,
       "slots": {
+        "tower_facade": {
+          "variants": ["a", "b", "c"],
+          "maxTriangles": 600,
+          "size": [4.01, 8.01, 0.5],
+          "lod": { "suffix": "low", "distance": 48, "maxTriangles": 10 }
+        },
         "tower_podium_corner": {
           "variants": ["a"],
           "maxTriangles": 1400,

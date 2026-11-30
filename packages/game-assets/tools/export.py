@@ -227,7 +227,7 @@ def export_kit(kit):
     bpy.ops.export_scene.gltf(
         filepath=os.path.join(EXPORT_DIR, kit['file']),
         export_animations=False,
-        **GLTF_OPTIONS,
+        **{**GLTF_OPTIONS, **({'export_image_format': 'AUTO'} if kit.get('dataTextures') else {})},
     )
     print('EXPORTED', kit['file'], sum(triangles(ob) for ob in objects if ob.type == 'MESH'))
 
