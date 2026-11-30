@@ -1,0 +1,103 @@
+{
+  "cases": [
+    {
+      "view": "iso",
+      "lighting": "studio",
+      "counts": [
+        {
+          "triangles": 10752,
+          "calls": 6
+        },
+        {
+          "triangles": 17184,
+          "calls": 9
+        },
+        {
+          "triangles": 24000,
+          "calls": 9
+        }
+      ],
+      "sceneCalls": "47"
+    },
+    {
+      "view": "front",
+      "lighting": "studio",
+      "counts": [
+        {
+          "triangles": 10752,
+          "calls": 6
+        },
+        {
+          "triangles": 17184,
+          "calls": 9
+        },
+        {
+          "triangles": 24000,
+          "calls": 9
+        }
+      ],
+      "sceneCalls": "47"
+    },
+    {
+      "view": "top",
+      "lighting": "studio",
+      "counts": [
+        {
+          "triangles": 10752,
+          "calls": 6
+        },
+        {
+          "triangles": 17184,
+          "calls": 9
+        },
+        {
+          "triangles": 24000,
+          "calls": 9
+        }
+      ],
+      "sceneCalls": "47"
+    },
+    {
+      "view": "iso",
+      "lighting": "street-night",
+      "counts": [
+        {
+          "triangles": 10752,
+          "calls": 6
+        },
+        {
+          "triangles": 17184,
+          "calls": 9
+        },
+        {
+          "triangles": 24000,
+          "calls": 9
+        }
+      ],
+      "sceneCalls": "48"
+    }
+  ],
+  "far": [
+    {
+      "triangles": 1726,
+      "calls": 6
+    },
+    {
+      "triangles": 2490,
+      "calls": 9
+    },
+    {
+      "triangles": 4050,
+      "calls": 9
+    }
+  ],
+  "lod": [
+    0,
+    1,
+    1,
+    0
+  ],
+  "memory": 55,
+  "afterMemory": 55,
+  "errors": []
+}
