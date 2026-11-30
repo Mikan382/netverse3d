@@ -4,6 +4,8 @@ Nhân vật và đồ vật nằm ở `packages/game-assets`. Lý do chọn các
 
 Ngân sách cho hẻm và khu thành phố, phép đo instancing và quy ước LOD nằm ở [ngân sách hiệu năng thành phố](./performance-budget.md). Tiêu chí mỹ thuật cho hình khối, vật liệu, ánh sáng, mặt đường, xe và thời tiết nằm ở [tiêu chí mỹ thuật thành phố](../product/art-criteria.md) (kèm bảng kiểm duyệt mô hình và cảnh).
 
+Hàm dựng khung, cửa kính lõm và lam dọc dùng chung, vật liệu kính cùng atlas cho LOD xa nằm ở [mặt tiền dùng chung](./facades.md). Cách nướng hiện tại được ghi rõ là tạm trong lúc #237 chốt chuẩn cho công trình.
+
 ## Xem những gì đã có
 
 [Thư viện 3D](https://netverse3d.github.io/netverse3d/game-assets/library/) cho xem nhân vật với 24 hành động, 12 biểu cảm, bản có và không phụ kiện, con hẻm Sài Gòn, bộ sưu tập các hướng đã thử và tiệm mẫu. Xem tại máy bằng `pnpm assets:library`, rồi mở `http://localhost:4173/library/`. Máy cần có mạng vì trang tải three.js và phông chữ từ CDN.
@@ -83,7 +85,7 @@ Thêm cờ `--preview` để bỏ bước nướng AO khi đang tìm dáng một
 
 Bộ `tower-parts.glb` sinh từ `pipeline/make_tower_kit.py` và `hero_towers.py`, nguồn trung gian `source/parts-tower.blend`. Module rộng, sâu và cao theo bước 4 m. Sảnh, cửa hàng và góc đế lắp dưới các tầng kính, tầng lam, tầng kỹ thuật và góc vuông hoặc bo; sân mái có ô trong, mép và góc lan can, tum có khung biển và đèn báo không. Tất cả dùng bộ màu chung, AO nướng và hộp `collision_main`.
 
-`towerPlan({ podium, towers, origin, litRatio })` trong `runtime/tower-plan.mjs` sinh cùng định dạng placement với `buildShop`. Gốc `origin` nằm tại tâm ô đầu tiên ở chân đế. Kích thước đế, vị trí và kích thước thân tháp tính bằng ô 4 m; số tầng thân tính riêng với tầng đế. Hàm từ chối tháp vượt đế hoặc chồng nhau. `litRatio` từ 0 đến 1 chọn biến thể cửa sáng bằng vị trí và tầng, giữ kết quả ổn định qua các lần lắp. Cửa sáng dùng hàng `screen` với thang phát sáng cửa sổ của `lighting.mjs`.
+`towerPlan({ podium, towers, origin, litRatio })` trong `runtime/tower-plan.mjs` sinh cùng định dạng placement với `buildShop`. Gốc `origin` nằm tại tâm ô đầu tiên ở chân đế. Kích thước đế, vị trí và kích thước thân tháp tính bằng ô 4 m; số tầng thân tính riêng với tầng đế. Hàm từ chối tháp vượt đế hoặc chồng nhau. Trường cũ `litRatio` từ 0 đến 1 chọn biến thể mẫu cửa `a/b` bằng vị trí và tầng, giữ kết quả ổn định qua các lần lắp. Với hệ mặt tiền #478, cả hai biến thể đều có mẫu cửa sáng riêng; tỷ lệ ô sáng và hạt giống nằm trong `facade_grid`, không dùng trường này như công tắc tắt hết/sáng hết. Cửa sáng dùng hàng `screen` và một số ô lấy sắc `warm_lamp`, cùng thang phát sáng cửa sổ của `lighting.mjs`.
 
 Ba bộ ghép trong lab là “Tháp 20 tầng trên đế 3 tầng”, “Hai tháp chung khối đế” và “Tháp góc bo”, có nhà ống và nhân vật để so tỉ lệ. Mỗi module có bản `_low` chuyển ở 48 m theo LOD hiện có của lab. Khối xám đã được An chốt tỉ lệ ngày 29/11/2026, trước bước chi tiết. Bộ này là nền dùng chung cho các toà chung cư và văn phòng của #252.
 

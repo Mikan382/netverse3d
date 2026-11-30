@@ -62,7 +62,7 @@ Một ô trong `assets.config.json` có thể khai `"lod": { "suffix": "low", "d
 
 Script sinh chỉ tạo mặt hướng ra ngoài cho các lớp mặt tiền, giữ vát mép ở bản gần và bỏ mặt lưng áp tường, mặt dưới sàn. Bản xa bỏ chi tiết lồng phơi và bề dày khuất; giữ vị trí, nhịp tầng, ban công và đường bao mái. Hình học vẫn sinh từ `pipeline/`, qua `.blend` và lệnh xuất hiện có.
 
-Đếm trực tiếp primitive trong GLB và kế hoạch ghép bằng `node packages/game-assets/tools/measure-towers.mjs`:
+Mốc sau #480 (`06382df`), trước khi thay mặt tiền ở #478. Đếm primitive trong GLB và kế hoạch ghép bằng `node packages/game-assets/tools/measure-towers.mjs`:
 
 | Tòa     | Gần trước | Gần sau | Xa trước | Xa sau | Lần vẽ trước | Lần vẽ sau |
 | ------- | --------: | ------: | -------: | -----: | -----------: | ---------: |
@@ -76,6 +76,19 @@ Các cột tam giác chỉ tính ba tòa, không tính nhân vật, lưới sàn
 Trang `library/lab.html?set=Ba%20to%C3%A0%20nh%C3%A0%20t%E1%BA%A7m%20trung&spin=0` dùng bộ lắp mới. Thêm `lod=near` hoặc `lod=far` để cố định mức khi đối chiếu ảnh; mặc định tự chuyển theo khoảng cách 48 m đã khai trong registry. Khoảng cách được tính tới hộp bao của tòa để camera gần mái vẫn thấy bản gần; khi tiến lại, bản xa được giữ đến 45,6 m để tránh nhấp nháy ở ngưỡng. Mỗi module vẫn dùng bản `*_low` đã đăng ký. Thêm `lighting=street-night` để xem dưới preset phố đêm dùng chung.
 
 Bộ đếm góc dưới chỉ lấy pass cảnh, không cộng hậu xử lý. Dòng **ba tòa** tách riêng chi phí của bộ ghép; bảng **Tam giác** chỉ cộng mesh đang hiện và nhân số bản sao của `InstancedMesh`. `runtime/tower-budget.test.mjs` chặn trên GLB thật khi một tòa vượt 25.000 tam giác gần, 5.000 tam giác xa hoặc 12 lần vẽ. Workflow `assets` tải Git LFS thật và chạy ca này; job test không có nội dung LFS chỉ bỏ qua ca hình học đó.
+
+## Sau khi áp mặt tiền #478
+
+[Hệ mặt tiền dùng chung](./facades.md) thêm cửa lõm, kính nhận môi trường và atlas cho bản xa. Các tầng kỹ thuật xuất hiện ít được gộp vào phần cố định theo vật liệu, thay vì thêm một nhóm instance ít phần tử cho mỗi biến thể. Các module lặp chính vẫn dùng instancing.
+
+| Tòa     | Tam giác gần | Tam giác xa | Lần vẽ |
+| ------- | -----------: | ----------: | -----: |
+| 6 tầng  |        9.672 |       1.030 |      9 |
+| 9 tầng  |       16.848 |         942 |      9 |
+| 12 tầng |       22.788 |       2.442 |      9 |
+| Tổng    |       49.308 |       4.414 |     27 |
+
+Các số vẫn chỉ tính bộ ghép trước cắt theo khung nhìn, không phải số FPS. Cả hai LOD tiếp tục nằm dưới trần của #480; công cụ đo hiện tại trả về bảng này. Atlas chỉ số dùng chung 512×1024, không mip, chiếm 2 MiB RGBA; mật độ nướng tạm và việc chuyển sang chuẩn #237 được ghi trong trang mặt tiền.
 
 ## Tải khu theo vị trí người chơi cho #242
 
