@@ -1,0 +1,60 @@
+{
+  "samples": [
+    {
+      "id": "curtain",
+      "near": {
+        "triangles": 258,
+        "calls": 2
+      },
+      "far": {
+        "triangles": 2,
+        "calls": 1
+      },
+      "atlas": {
+        "name": "facade-index-atlas",
+        "width": 512,
+        "height": 1024,
+        "colorSpace": ""
+      },
+      "envMapIntensity": 1.4
+    },
+    {
+      "id": "punched",
+      "near": {
+        "triangles": 258,
+        "calls": 2
+      },
+      "far": {
+        "triangles": 2,
+        "calls": 1
+      },
+      "atlas": {
+        "name": "facade-index-atlas",
+        "width": 512,
+        "height": 1024,
+        "colorSpace": ""
+      },
+      "envMapIntensity": 1.4
+    },
+    {
+      "id": "fins",
+      "near": {
+        "triangles": 330,
+        "calls": 2
+      },
+      "far": {
+        "triangles": 2,
+        "calls": 1
+      },
+      "atlas": {
+        "name": "facade-index-atlas",
+        "width": 512,
+        "height": 1024,
+        "colorSpace": ""
+      },
+      "envMapIntensity": 1.4
+    }
+  ],
+  "midrise": "49.308 tam giác · 27 lần vẽ",
+  "errors": []
+}
