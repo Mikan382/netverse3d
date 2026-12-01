@@ -1,0 +1,88 @@
+{
+  "samples": [
+    {
+      "id": "bundled",
+      "shaftNear": {
+        "triangles": 4960,
+        "calls": 3,
+        "size": [
+          53.04999923706055,
+          456.75,
+          53.04999923706055
+        ]
+      },
+      "shaftFar": {
+        "triangles": 332,
+        "calls": 3,
+        "size": [
+          53,
+          456.75,
+          53
+        ]
+      },
+      "podium": {
+        "triangles": 768,
+        "calls": 2,
+        "size": [
+          80,
+          4.5,
+          82
+        ]
+      },
+      "atlas": {
+        "width": 1024,
+        "height": 512,
+        "colorSpace": "",
+        "litRatio": 0.3342486651411137
+      },
+      "fog": true,
+      "lod": {
+        "near": 0,
+        "far": 1
+      }
+    },
+    {
+      "id": "crescent",
+      "shaftNear": {
+        "triangles": 10228,
+        "calls": 3,
+        "size": [
+          58.73195838928223,
+          258.04998779296875,
+          45.023826599121094
+        ]
+      },
+      "shaftFar": {
+        "triangles": 376,
+        "calls": 3,
+        "size": [
+          58.71931838989258,
+          258.04998779296875,
+          45
+        ]
+      },
+      "podium": {
+        "triangles": 768,
+        "calls": 2,
+        "size": [
+          76,
+          4.5,
+          66
+        ]
+      },
+      "atlas": {
+        "width": 1024,
+        "height": 512,
+        "colorSpace": "",
+        "litRatio": 0.3342486651411137
+      },
+      "fog": true,
+      "lod": {
+        "near": 0,
+        "far": 1
+      }
+    }
+  ],
+  "midrise": "49.308 tam giác · 27 lần vẽ",
+  "errors": []
+}
