@@ -10,7 +10,10 @@ export function applyLandmarkGlow(glow, rows) {
   const windowRow = (rows.indexOf('screen') + 0.5) / rows.length;
   const tolerance = 0.5 / rows.length;
   const windowScale = EMISSIVE_SCALE.window.default / EMISSIVE_SCALE.neon.default;
-  glow.onBeforeCompile = (shader) => {
+  const previous = glow.onBeforeCompile;
+  const previousKey = glow.customProgramCacheKey();
+  glow.onBeforeCompile = (shader, renderer) => {
+    previous?.call(glow, shader, renderer);
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
@@ -21,7 +24,7 @@ export function applyLandmarkGlow(glow, rows) {
       #endif`,
     );
   };
-  glow.customProgramCacheKey = () => `landmark-windows:${windowRow}:${tolerance}`;
+  glow.customProgramCacheKey = () => `${previousKey}:landmark-windows:${windowRow}:${tolerance}`;
 }
 
 export const LANDMARK_VIEWS = {

@@ -2,7 +2,8 @@ import json
 from math import cos, pi, sin
 from pathlib import Path
 
-from hero_kit import HeroPart, smooth_table
+from hero_kit import HeroPart, lerp_table, smooth_table
+from landmark_facades import curved_facade, flat_facade, roof_edges
 
 PROPORTIONS = json.loads(Path(__file__).with_name('landmark-proportions.json').read_text(encoding='utf-8'))
 SHAFT_BASE = PROPORTIONS['shaftBase']
@@ -26,27 +27,43 @@ def crescent_section(z):
 def build_crescent_shaft(low=False):
     part = HeroPart('crescent_shaft_a_low' if low else 'crescent_shaft_a')
     segments = 12 if low else 48
-    rings = [ellipse(z - SHAFT_BASE, cx, cy, rx, ry, segments)
-             for z, cx, cy, rx, ry in CRESCENT['profile']]
+    levels = sorted({ring[0] for ring in CRESCENT['profile']} | {CRESCENT['occupiedHeight']})
+    tables = [tuple((ring[0], ring[i]) for ring in CRESCENT['profile']) for i in range(1, 5)]
+    rings = [ellipse(z - SHAFT_BASE, *(lerp_table(table, z) for table in tables), segments)
+             for z in levels]
     cx, cy = CRESCENT['roofCenter']
     rx, ry = CRESCENT['roofRadii']
     rings.append([(cx + rx * cos(2 * pi * i / segments),
                    cy + ry * sin(2 * pi * i / segments),
                    CRESCENT['roofMeanHeight'] - SHAFT_BASE - CRESCENT['roofSlope'] * cos(2 * pi * i / segments))
                   for i in range(segments)])
-    part.loft(rings, lambda _r, _c: 'wall', levels=0, smooth=True)
+    part.poly(list(reversed(rings[0])), 'metal')
+    part.poly(rings[-1], 'metal')
+    occupied = CRESCENT['occupiedHeight'] - SHAFT_BASE
+    for band, (lower, upper) in enumerate(zip(rings, rings[1:])):
+        for index in range(segments):
+            next_index = (index + 1) % segments
+            if band < len(levels) - 1 and levels[band + 1] <= CRESCENT['occupiedHeight']:
+                curved_facade(part, CRESCENT['profile'], SHAFT_BASE,
+                              index * 48 / segments - 24, (index + 1) * 48 / segments - 24,
+                              levels[band] - SHAFT_BASE, levels[band + 1] - SHAFT_BASE,
+                              occupied, CRESCENT['floors'], low)
+            else:
+                part.poly([lower[index], lower[next_index], upper[next_index], upper[index]], 'metal')
+    roof_edges(part, rings[-1])
     deck_height = CRESCENT['helipadHeight']
     body_cx, _, body_rx, _ = crescent_section(deck_height)
     radius = CRESCENT['helipadDiameter'] / 2
     deck_cx = body_cx + body_rx + CRESCENT['helipadProjection'] - radius
     deck = [(deck_height - CRESCENT['helipadDepth'], radius - 2), (deck_height, radius)]
     part.loft([ellipse(z - SHAFT_BASE, deck_cx, 0, r, r, segments) for z, r in deck],
-              lambda _r, _c: 'wall', levels=0, smooth=False)
+              lambda _r, _c: 'metal', levels=0, smooth=False)
+    roof_edges(part, ellipse(deck_height - SHAFT_BASE, deck_cx, 0, radius, radius, segments))
     if not low:
         for y in (-6, 6):
             part.tube([(body_cx + body_rx - 4, y, deck_height - SHAFT_BASE - 9),
                        (deck_cx + 6, y, deck_height - SHAFT_BASE - CRESCENT['helipadDepth'])],
-                      0.6, 'wall', sides=4)
+                      0.6, 'metal', sides=4)
     return part
 
 
@@ -59,20 +76,31 @@ def build_bundled_shaft(low=False):
                 continue
             x0, x1 = grid[column:column + 2]
             y0, y1 = grid[row:row + 2]
-            if low:
-                ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-                part.loft([[(x, y, z) for x, y in ring] for z in (0, height - SHAFT_BASE)],
-                          lambda _r, _c: 'wall', levels=0, smooth=False)
-            else:
-                part.slab((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2,
-                          0.15, [(0, 0, 'wall'), (height - SHAFT_BASE, 0, 'wall')], corner=1)
+            top = height - SHAFT_BASE
+            ring = [(x0, y0, top), (x1, y0, top), (x1, y1, top), (x0, y1, top)]
+            part.poly(ring, 'metal')
+            part.poly([(x, y, 0) for x, y, _ in reversed(ring)], 'metal')
+            neighbours = ((row - 1, column), (row, column + 1), (row + 1, column), (row, column - 1))
+            exposed_edges = []
+            for edge, (nr, nc) in enumerate(neighbours):
+                neighbour = BUNDLED['setbackHeights'][nr][nc] if 0 <= nr < 6 and 0 <= nc < 6 else 0
+                if neighbour >= height:
+                    continue
+                exposed_edges.append(edge)
+                flat_facade(part, ring[edge][:2], ring[(edge + 1) % 4][:2],
+                            max(0, neighbour - SHAFT_BASE), top,
+                            BUNDLED['occupiedHeight'] - SHAFT_BASE, BUNDLED['floors'],
+                            (17, 91, 137, 211)[(row + column + edge) % 4], low)
+            if not low or height == BUNDLED['designCrownHeight']:
+                roof_edges(part, ring, edges=exposed_edges)
     cx, cy = BUNDLED['spireCenter']
     rings = [[(cx - width / 2, cy - width / 2, z - SHAFT_BASE),
               (cx + width / 2, cy - width / 2, z - SHAFT_BASE),
               (cx + width / 2, cy + width / 2, z - SHAFT_BASE),
               (cx - width / 2, cy + width / 2, z - SHAFT_BASE)]
              for z, width in BUNDLED['spire']]
-    part.loft(rings, lambda _r, _c: 'wall', levels=0, smooth=False)
+    part.loft(rings, lambda _r, _c: 'metal', levels=0, smooth=False)
+    roof_edges(part, rings[-1])
     return part
 
 

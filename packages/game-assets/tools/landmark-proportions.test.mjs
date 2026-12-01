@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { partTriangles } from './coplanar.mjs';
-import { isLfsPointer, readGlb, readGlbBinary } from './lib.mjs';
+import { checkDataTextures, isLfsPointer, readGlb, readGlbBinary } from './lib.mjs';
 
 const root = new URL('../', import.meta.url);
 const dimensions = JSON.parse(readFileSync(new URL('pipeline/landmark-proportions.json', root)));
@@ -11,6 +11,26 @@ const content = readFileSync(new URL('exported/landmark-parts.glb', root));
 function close(actual, expected, label, tolerance = 0.03) {
   assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} / ${expected}`);
 }
+
+test('hai LOD dùng chung atlas mặt tiền PNG nhúng và giữ đủ lớp kính', (t) => {
+  if (isLfsPointer(content)) return t.skip('Workflow assets tải nội dung Git LFS thật.');
+  const gltf = readGlb(content);
+  assert.deepEqual(
+    checkDataTextures(gltf, readGlbBinary(content), ['facade-index-atlas-landmark']),
+    [],
+  );
+  const decal = gltf.materials.findIndex((material) => material.name === 'decal');
+  assert.ok(gltf.materials[decal].pbrMetallicRoughness.baseColorTexture);
+  for (const name of ['bundled', 'crescent']) {
+    for (const suffix of ['', '_low']) {
+      const node = gltf.nodes.find((node) => node.name === `${name}_shaft_a${suffix}`);
+      const primitive = gltf.meshes[node.mesh].primitives.find(
+        (primitive) => primitive.material === decal,
+      );
+      assert.ok(primitive?.attributes.TEXCOORD_0 !== undefined, `${name}${suffix}`);
+    }
+  }
+});
 
 test('hai tháp giữ cao độ kiến trúc và đường bao ở cả hai mức chi tiết', (t) => {
   if (isLfsPointer(content)) return t.skip('Tải nội dung Git LFS để kiểm hình học.');
@@ -28,13 +48,12 @@ test('hai tháp giữ cao độ kiến trúc và đường bao ở cả hai mứ
       const ys = points.map((point) => point[1]);
       close(Math.min(...ys), 0, `${name}: chân thân ${index}`);
       close(Math.max(...ys) + dimensions.shaftBase, spec.height, `${name}: đỉnh ${index}`);
-      const meshCalls = gltf.nodes
-        .filter((node) => node.name?.startsWith(`${name}_shaft_a${index ? '_low' : ''}`))
-        .filter((node) => node.mesh !== undefined)
-        .flatMap((node) => gltf.meshes[node.mesh].primitives);
-      assert.ok(
-        meshCalls.every((primitive) => gltf.materials[primitive.material].name === 'surface'),
-      );
+      const node = gltf.nodes.find((node) => node.name === `${name}_shaft_a${index ? '_low' : ''}`);
+      const primitives = gltf.meshes[node.mesh].primitives;
+      const materials = primitives.map((primitive) => gltf.materials[primitive.material].name);
+      assert.ok(materials.includes('decal') && materials.includes('glow'), name);
+      assert.ok(primitives.length <= 3, `${name}: lời gọi vẽ`);
+      assert.ok(triangles.length <= (name === 'bundled' ? 13500 : 12200), name);
     }
     assert.ok(variants[1].length < variants[0].length, name);
     assert.ok(variants[1].length <= (name === 'bundled' ? 480 : 420), name);

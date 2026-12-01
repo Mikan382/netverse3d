@@ -14,7 +14,11 @@ class FacadeAtlas:
     rows = 8
     tile = 128
 
-    def __init__(self):
+    def __init__(self, columns=4, rows=8, tile=128, image_name='facade-index-atlas'):
+        self.columns = columns
+        self.rows = rows
+        self.tile = tile
+        self.image_name = image_name
         self.layouts = []
         self.indices = {}
 
@@ -39,7 +43,7 @@ class FacadeAtlas:
         if len(PALETTE_ROWS) > 128:
             raise ValueError('Facade index atlas requires at most 128 palette rows')
         width, height = self.columns * self.tile, self.rows * self.tile
-        image = bpy.data.images.new('facade-index-atlas', width=width, height=height, alpha=False)
+        image = bpy.data.images.new(self.image_name, width=width, height=height, alpha=False)
         image.colorspace_settings.name = 'Non-Color'
         pixels = array('f', [0]) * (width * height * 4)
         for index, layout in enumerate(self.layouts):
@@ -130,3 +134,44 @@ def facade_grid(part, width, height, columns=3, rows=2, style='curtain', frame_d
             facade_box(part, point(x, -0.075, height / 2), (0.06, 0.22, height),
                        'body', radius=0.008, rot=rotation)
     return layout
+
+
+def facade_patch(part, layout, bounds, point, low=False, detail_height=8):
+    x0, z0, x1, z1 = bounds
+    if x1 <= x0 or z1 <= z0:
+        return
+    index = ATLAS.register(layout)
+
+    def vertices(rect, depth):
+        left, bottom, right, top = rect
+        return [point(left, depth, bottom), point(right, depth, bottom),
+                point(right, depth, top), point(left, depth, top)]
+
+    u0, v0 = ATLAS.uv(index, x0, z0, layout)
+    u1, v1 = ATLAS.uv(index, x1, z1, layout)
+    part.image_rect(vertices(bounds, 0 if low else -0.12), 'decal', (u0, v0, u1, v1))
+    if low:
+        return
+    for cell in layout['cells'][:layout['columns']]:
+        left = max(x0, cell['rect'][0] - 0.06)
+        right = min(x1, cell['rect'][0])
+        if right > left:
+            part.poly(vertices((left, z0, right, z1), 0.012), 'metal')
+    for row in range(layout['rows']):
+        cells = layout['cells'][row * layout['columns']:(row + 1) * layout['columns']]
+        bottom = cells[0]['rect'][1] - 0.06
+        top = min(z1, bottom + 0.10)
+        bottom = max(z0, bottom)
+        if top > bottom:
+            part.poly(vertices((x0, bottom, x1, top), 0.005), 'metal')
+        for cell in cells:
+            left, bottom, right, top = cell['rect']
+            if bottom < z0 or top > min(z1, detail_height) or left < x0 or right > x1:
+                continue
+            outer = vertices((left - 0.025, bottom - 0.025, right + 0.025, top + 0.025), 0.025)
+            inner = vertices((left, bottom, right, top), -0.015)
+            recessed = vertices((left, bottom, right, top), -0.12)
+            for edge in range(4):
+                next_edge = (edge + 1) % 4
+                part.poly([outer[edge], outer[next_edge], inner[next_edge], inner[edge]], 'metal')
+                part.poly([inner[edge], inner[next_edge], recessed[next_edge], recessed[edge]], 'body')

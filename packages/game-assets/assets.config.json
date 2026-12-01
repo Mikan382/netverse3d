@@ -746,6 +746,7 @@
       "file": "landmark-parts.glb",
       "source": "parts-landmark.blend",
       "generator": "pipeline/make_landmark_kit.py",
+      "dataTextures": ["facade-index-atlas-landmark"],
       "lightmap": true,
       "slots": {
         "crescent_shaft": {

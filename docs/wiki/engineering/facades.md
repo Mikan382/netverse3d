@@ -4,7 +4,7 @@ Hệ mặt tiền của #478 dùng cho các module trong `tower-parts.glb`, th�
 
 ## Dữ liệu và hình học
 
-`pipeline/facade_layout.py` là phần dữ liệu thuần Python, không cần Blender. `facade_layout(width, height, columns, rows, style, seed, lit_ratio)` nhận kích thước theo mét, số nhịp ngang/dọc, kiểu `curtain`, `punched` hoặc `fins`, hạt giống và tỷ lệ cửa sáng. Các số đo phải hữu hạn và dương; số nhịp là số nguyên từ 1 đến 32, tỷ lệ nằm trong `0..1`. Hạt giống dùng hàm băm 32 bit, không dùng trạng thái ngẫu nhiên toàn cục. Số ô sáng được làm tròn gần nhất theo tỷ lệ; cùng tham số luôn cho cùng vị trí và màu.
+`pipeline/facade_layout.py` là phần dữ liệu thuần Python, không cần Blender. `facade_layout(width, height, columns, rows, style, seed, lit_ratio)` nhận kích thước theo mét, số nhịp ngang/dọc, kiểu `curtain`, `punched` hoặc `fins`, hạt giống và tỷ lệ cửa sáng. Các số đo phải hữu hạn và dương; số nhịp là số nguyên, tối đa 64 cột và 128 hàng để chứa mặt cong và tháp 81 tầng, tỷ lệ nằm trong `0..1`. Hạt giống dùng hàm băm 32 bit, không dùng trạng thái ngẫu nhiên toàn cục. Số ô sáng được làm tròn gần nhất theo tỷ lệ; cùng tham số luôn cho cùng vị trí và màu.
 
 `pipeline/facade_grid.py` nhận cùng dữ liệu để dựng vào `HeroPart`. Mặt tiền trải theo trục X/Z trong Blender, hướng ra +Y. `origin` là tâm ngang ở chân mặt, `rotation` là ma trận xoay 3×3 và `frame_depth` là khoảng lùi kính, mặc định 0,12 m. Khung có mép vát, mặt tường nằm sau khung, kính nằm sau mặt tường; lam dọc có chiều sâu riêng. Module góc bo chia thành các mặt theo dây cung, giữ cùng số mặt và nhịp cửa ở hai LOD.
 
@@ -22,7 +22,7 @@ Vật liệu lấy atlas ở `NoColorSpace`, lọc nearest và không tạo mipm
 
 ## Cách nướng tạm khi #237 chưa chốt
 
-#237 của Kha vẫn đang mở. Hiện atlas dùng tối đa 32 ô 128×128 pixel, gộp trong ảnh 512×1024, tương đương 2 MiB RGBA, không có mip. Một mặt 4×8 m có mật độ 32×16 pixel/m; đây là mặt nạ bố trí cho LOD xa, không phải chuẩn mật độ lightmap công trình. Mặt che khuất vẫn dùng AO 2048 và cách nướng hiện có trong `hero_kit.py`.
+#237 của Kha vẫn đang mở. Bộ tòa tầm trung dùng mặc định tối đa 32 ô 128×128 pixel, gộp trong ảnh 512×1024, tương đương 2 MiB RGBA, không có mip. Một mặt 4×8 m có mật độ 32×16 pixel/m; đây là mặt nạ bố trí cho LOD xa, không phải chuẩn mật độ lightmap công trình. Mặt che khuất vẫn dùng AO 2048 và cách nướng hiện có trong `hero_kit.py`.
 
 Khi #237 chốt, thay kích thước ô/atlas và bước nướng qua giao diện bố trí này; sinh lại cả bản gần và xa, cập nhật stamp và kiểm lại hình. Không giữ một bộ quy định mật độ riêng cạnh chuẩn của Kha. Cách nướng tạm này được #478 cho phép khi #237 chưa xong.
 
@@ -31,3 +31,5 @@ Khi #237 chốt, thay kích thước ô/atlas và bước nướng qua giao di�
 Trong lab chọn **Ba kiểu mặt tiền**, hoặc **Mặt tiền kính**, **Mặt tiền cửa sổ lõm**, **Mặt tiền lam dọc**. Mỗi bộ có nhân vật đứng cạnh. Thêm `lighting=street-night` để dùng bộ ánh sáng phố đêm; các bộ ghép dùng LOD theo khoảng cách đã khai. Ba toà tầm trung dùng hệ mặt tiền này và tiếp tục chịu [ngân sách hiệu năng](./performance-budget.md).
 
 Chạy `python -m unittest discover -s packages/game-assets/pipeline -p facade_layout_test.py` để kiểm bố trí, hạt giống, tỷ lệ và các biên. Bộ test Node kiểm vật liệu và ảnh dữ liệu. Workflow `assets` tải GLB thật, kiểm PNG cùng atlas dùng cho cả hai LOD và chặn ngân sách tòa. PR vẫn cần ảnh lab ba góc, ảnh phố đêm và người dẫn dắt duyệt theo ADR-0044.
+
+Hai tháp #479 cấu hình cùng `FacadeAtlas` thành 8 ô 256×256 trong ảnh 1024×512, vẫn 2 MiB RGBA. `facade_patch` lấy từng đoạn của một bố trí toàn thân để các đoạn cong, các bậc lùi và hai LOD giữ nhịp tầng/ô sáng. Khung thấp và thanh chia ô dùng hình học gần, còn xa dùng chỉ số cùng ảnh; xem [Tỷ lệ và mặt tiền hai tháp](./landmark-proportions.md).

@@ -1,6 +1,6 @@
-# Tỷ lệ khối xám hai tháp (#479)
+# Tỷ lệ và mặt tiền hai tháp (#479)
 
-Đây là bước Q1 để duyệt H4/H6 theo [ADR-0044](../../decisions/ADR-0044-recognizable-landmarks-and-city-art-review.md). Chưa hoàn tất #479: chưa có duyệt khối, chưa áp hệ mặt tiền #478, chưa chấm H7/A7 hoặc duyệt Q4 để merge. Các số ước lượng bên dưới chưa được chứng minh sai lệch dưới 5%; không dùng chúng như số đo hoàn công.
+Đã ghi nhận xác nhận duyệt khối Q1. Hai tháp đã được bổ sung mặt tiền, vật liệu kính, cửa sáng và viền sáng để gửi duyệt bản cuối Q4 theo [ADR-0044](../../decisions/ADR-0044-recognizable-landmarks-and-city-art-review.md). Các số ước lượng bên dưới vẫn chưa được chứng minh sai lệch dưới 5%; không dùng chúng như số đo hoàn công hoặc tự đánh dấu tiêu chí số liệu đã đạt.
 
 ## Nguồn và độ tin cậy
 
@@ -19,18 +19,28 @@
 
 Truy cập ngày 30/11/2026. Chỉ ghi số đo và đường dẫn nguồn; không đưa ảnh, bản vẽ gốc hoặc dữ liệu mô hình bên ngoài vào repo. Ảnh tham chiếu được liên kết trong comment PR để duyệt bằng mắt. Kích thước đế và quảng trường là thiết kế riêng của Netverse, không phải bản sao đế công trình thật.
 
-## Cách dựng và xem
+## Mặt tiền và hai mức chi tiết
 
-`pipeline/landmark-proportions.json` lưu số theo mét tính từ mặt đất. `hero_city_landmarks.py` trừ `shaftBase = 4.45` khi dựng thân; lab đặt thân trở lại cao độ này. Do đó chiều cao tổng của bộ ghép vẫn là 461,2 / 262,5 m, không cộng thừa đế. Hai đế được nới để thân nằm trong đế, giữ cầu thang, lối vào và điểm neo va chạm.
+`pipeline/landmark-proportions.json` lưu số theo mét từ mặt đất. Khi sinh thân, `hero_city_landmarks.py` trừ `shaftBase = 4.45`; lúc lắp cộng lại đúng cao độ này. Chiều cao tổng vẫn là 461,2 / 262,5 m. Đế, cầu thang, lối vào và neo va chạm được giữ từ khối đã duyệt.
 
-Khối xám dùng duy nhất hàng vật liệu tường cho thân và sàn trực thăng. Bản gần giữ mép bo nhỏ của các ống; bản xa bỏ bo và giảm số cạnh thân cong, giữ các cao độ và đường bao chính. Đây là mô hình Q1, không dùng sàn phát sáng để thay nét nhận diện. Chưa thêm nhịp cửa sổ theo 81/68 tầng; dữ liệu số tầng giữ cho bước mặt tiền sau duyệt.
+`landmark_facades.py` dùng `facade_layout` và `facade_patch` của hệ #478. Nhịp Trời có lưới 3 cột trên mỗi mặt ống, 81 hàng theo chiều cao sử dụng. Vành Mây có 48 cột quanh thân, 68 hàng; bản gần lấy một cột mỗi mảnh cong, bản xa lấy bốn cột mỗi mảnh, dùng cùng bố trí và cùng ảnh. Các cao độ sử dụng cuối là mốc để chia nhịp đều trong mô hình, chưa phải bảng cao độ riêng từng tầng của công trình thật.
 
-Chạy `pnpm assets:library`, mở `library/lab.html?set=Tháp%20Nhịp%20Trời&spin=0&look=graybox&lod=near&zoom=1.55`, hoặc thay `set=Tháp%20Vành%20Mây`. Góc `view=iso`, `front`, `top` và bộ ghép `Hai tháp điểm nhấn` đã có nhân vật đúng tỷ lệ. Góc `Chân tháp Nhịp Trời` / `Chân tháp Vành Mây` cho thấy rõ nhân vật và lối vào, vì ở ảnh toàn tháp nhân vật chỉ cao vài pixel.
+Bản gần có thanh chia ngang và dọc bằng hình học, kính lùi 0,12 m; vùng thấp của thân có thêm khung vát và thành hốc cửa. Bản xa bỏ thanh nổi và khung, giữ mặt cong hoặc mặt ống với atlas chỉ số cùng bố trí. Mặt khuất giữa các ống không được dựng; phần mái, phần kỹ thuật và chóp dùng kim loại. Sàn trực thăng vẫn là hình học kim loại có độ dày, chỉ có viền sáng mảnh, không phải đĩa phát sáng.
 
-`look=silhouette&lod=far&view=front` đổi riêng vật liệu mô hình thành đen trên nền trắng để xem bóng dáng, không thay hình học. Chế độ này bỏ sương trên vật liệu đen nhằm tách việc duyệt hình khối khỏi sương. `look=graybox&lighting=street-night` dùng preset phố đêm nguyên trạng, gồm sương; tháp bị khuất khi nhìn từ xa đúng theo preset hiện tại. Chưa điều chỉnh sương hoặc ánh sáng của khu để làm đẹp ảnh.
+Atlas riêng của bộ tháp là `facade-index-atlas-landmark`: 4 × 2 ô 256 pixel, tổng 1024 × 512, tương đương 2 MiB RGBA không mip. Bốn mẫu hạt giống cho bó ống và một mẫu quanh thân cong dùng cùng bộ giải mã #478. Ảnh nhúng PNG, dữ liệu không chuyển màu, lọc nearest; cửa sáng khoảng một phần ba, có ô ấm và lạnh theo palette có sẵn. Cửa dùng `EMISSIVE_SCALE.window`, viền dùng thang neon chung. Phản chiếu kính vẫn là xấp xỉ theo môi trường/góc nhìn của #478, không phải SSR hay phản chiếu đúng công trình lân cận.
 
-Test `tools/landmark-proportions.test.mjs` đọc tọa độ từ GLB thật để kiểm chiều cao hai bản, đường bao gần/xa, đường kính, cao độ và độ nhô sàn trực thăng. Đây là kiểm đúng số đã nhập, **không chứng minh các số ước lượng khớp công trình thật**. Workflow assets tải Git LFS và chạy test này sau cổng kiểm nội dung.
+## Sương và ngân sách
 
-## Trước bước vật liệu
+`applyHeightFog` trong chuẩn ánh sáng dùng chung giữ nguyên màu sương và mọi thiết lập đèn/preset. Từ mặt đất tới 24 m, vật liệu tháp giữ nguyên khoảng sương của cảnh. Từ 24 tới 160 m, khoảng sương được nội suy tới near 120 / far 1200 m để phần trên của tháp hơn 400 m còn đọc được từ xa. Đây là khoảng nhìn theo độ cao của vật liệu công trình cao; không đổi sương của đường, xe hoặc nhân vật. Cảnh dùng FogExp2 thì giảm độ sâu quang học theo cùng hệ số chiều cao. Mức cao hơn không rút ngắn khoảng sương nếu cảnh vốn có khoảng xa hơn.
 
-Người dẫn dắt cần duyệt hoặc sửa ma trận bậc lùi, chóp và tiết diện thân cong qua ảnh bóng đen. Các thông số ước lượng còn thiếu nguồn kích thước vẫn để mở; duyệt bằng mắt không tự biến chúng thành số đo đã xác minh. Sau đó tích hợp #478, đo lại hình học/lời gọi vẽ ở cả hai LOD, chụp ảnh ba góc và phố đêm, chấm H4/H6/H7/A7, rồi xin Q4 trước merge. PR Q1 giữ draft và issue #479 giữ mở.
+`shopMaterials` chỉ áp lớp sương này khi gặp atlas đã khai của hai tháp; các trang lab, danh mục và phòng ánh sáng vì thế dùng cùng cách dựng. Shader kính, AO và giới hạn phát sáng vẫn được giữ khi ghép hiệu ứng. Không thêm đèn hoặc preset riêng vào trang.
+
+Giữ trần thân gần 13.500 / 12.200 tam giác và thân xa 480 / 420 tam giác trong registry; không nới cổng kiểm. Số đo GLB thật của từng thân, đế và toàn bộ bộ ghép được ghi trong PR. Các số chỉ là ngân sách hình học/lần vẽ, chưa phải số đo FPS GPU hoặc điện thoại.
+
+## Cách xem và kiểm
+
+Chạy `pnpm assets:library`, mở `library/lab.html?set=Tháp%20Nhịp%20Trời&spin=0&lod=near&zoom=1.55`, hoặc thay `set=Tháp%20Vành%20Mây`. `view=iso|front|top` cho ba góc; `lighting=street-night` dùng ánh sáng phố đêm. Các góc `Chân tháp Nhịp Trời` / `Chân tháp Vành Mây` cho thấy rõ nhân vật và lối vào. Nhân vật giữ tỷ lệ gốc nên rất nhỏ trong ảnh toàn tháp.
+
+`look=graybox` và `look=silhouette&lod=far&view=front` vẫn dùng được để đối chiếu khối. Bóng đen bỏ sương trên vật liệu đánh giá để tách việc xem hình dáng khỏi hiệu ứng khí quyển; ảnh phố đêm bình thường vẫn có sương. Ảnh tham chiếu gốc chỉ liên kết trong comment PR, không lưu trong repo.
+
+Test GLB kiểm chiều cao, đường bao hai bản, trần tam giác/lời gọi vẽ, lớp kính dùng chung atlas PNG, đường kính/cao độ/độ nhô sàn trực thăng. Test Python kiểm bố trí 81/68 tầng và tỷ lệ sáng. Test shader kiểm ghép sương với kính, AO và thang phát sáng; Chrome kiểm shader thật ở cả hai LOD. Các test này không biến số liệu ước lượng thành số đo đã xác minh. Cần người dẫn dắt duyệt bản cuối Q4 trước merge.

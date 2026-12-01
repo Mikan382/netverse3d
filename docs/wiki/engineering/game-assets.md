@@ -1,6 +1,6 @@
 # Tài sản 3D
 
-Khối xám hai tháp và nguồn số đo đang được đối chiếu ở [Tỷ lệ hai tháp](./landmark-proportions.md); đây là bước Q1 của #479, chưa phải mô hình hoàn tất để merge.
+Hai tháp #479 dùng hệ mặt tiền chung, LOD và sương theo chiều cao; nguồn số đo và giới hạn kiểm chứng nằm ở [Tỷ lệ và mặt tiền hai tháp](./landmark-proportions.md).
 
 Nhân vật và đồ vật nằm ở `packages/game-assets`. Lý do chọn cách làm này ở [ADR-0015](../../decisions/ADR-0015-blender-sources-as-master.md).
 
