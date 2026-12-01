@@ -1,4 +1,4 @@
-import { EMISSIVE_SCALE } from './lighting.mjs';
+import { EMISSIVE_SCALE, applyHeightFog } from './lighting.mjs';
 import { createFacadeMaterial } from './facade-look.mjs';
 import { instanceGroups, paletteImage } from './shop-look.mjs';
 
@@ -94,6 +94,9 @@ export function shopMaterials(
     ...(lightmap ? { aoMap: lightmap, aoMapIntensity: lightmapIntensity } : {}),
   });
   if (lightmap) legend.onBeforeCompile = occludeDirectLight;
+  if (facade?.name?.startsWith('facade-index-atlas-landmark')) {
+    for (const material of [surface, glow, display, decal, legend]) applyHeightFog(material);
+  }
   return { surface, glow, display, decal, legend };
 }
 

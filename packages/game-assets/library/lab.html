@@ -560,16 +560,26 @@
           ['player', [0.5, 0.15, 0], 0],
         ],
         'Hai tháp điểm nhấn': [
-          ['crescent_podium_a', [-34, 0, 0], 0],
-          ['crescent_shaft_a', [-34, 4.45, 0], 0],
-          ['bundled_podium_a', [34, 0, 0], 0],
-          ['bundled_shaft_a', [34, 4.45, 0], 0],
-          ['player', [-34, 0.36, 18], Math.PI],
+          ['crescent_podium_a', [-60, 0, 0], 0],
+          ['crescent_shaft_a', [-60, 4.45, 0], 0],
+          ['bundled_podium_a', [60, 0, 0], 0],
+          ['bundled_shaft_a', [60, 4.45, 0], 0],
+          ['player', [-60, 0.36, 29], Math.PI],
+        ],
+        'Tháp Vành Mây': [
+          ['crescent_podium_a', [0, 0, 0], 0],
+          ['crescent_shaft_a', [0, 4.45, 0], 0],
+          ['player', [2, 0.36, 29], Math.PI],
+        ],
+        'Tháp Nhịp Trời': [
+          ['bundled_podium_a', [0, 0, 0], 0],
+          ['bundled_shaft_a', [0, 4.45, 0], 0],
+          ['player', [2, 0.36, 37], Math.PI],
         ],
         'Chân tháp Vành Mây': [
           ['crescent_podium_a', [0, 0, 0], 0],
           ['crescent_shaft_a', [0, 4.45, 0], 0],
-          ['player', [2, 0.36, 17.5], Math.PI],
+          ['player', [2, 0.36, 29], Math.PI],
         ],
         'Vành Mây tầm trung': [
           ['crescent_podium_a', [0, 0, 0], 0],
@@ -578,7 +588,7 @@
         'Chân tháp Nhịp Trời': [
           ['bundled_podium_a', [0, 0, 0], 0],
           ['bundled_shaft_a', [0, 4.45, 0], 0],
-          ['player', [2, 0.36, 20.5], Math.PI],
+          ['player', [2, 0.36, 37], Math.PI],
         ],
         'Nhịp Trời tầm trung': [
           ['bundled_podium_a', [0, 0, 0], 0],
@@ -872,6 +882,13 @@
       let decal = null;
       const roadsignDecals = {};
       const vacantNotice = vacancyNoticeMaterial(THREE);
+      const reviewMode = new URLSearchParams(location.search).get('look');
+      const reviewMaterial =
+        reviewMode === 'graybox'
+          ? new THREE.MeshStandardMaterial({ color: '#a8a8a8', roughness: 1, metalness: 0 })
+          : reviewMode === 'silhouette'
+            ? new THREE.MeshBasicMaterial({ color: '#000000', toneMapped: false, fog: false })
+            : null;
 
       function roadsignDecalMaterial(name) {
         if (roadsignDecals[name]) return roadsignDecals[name];
@@ -1012,7 +1029,9 @@
           clone.traverse((mesh) => {
             if (!mesh.isMesh) return;
             const matName = mesh.material.name;
-            if (matName === 'decal' && name.startsWith('roadsign_')) {
+            if (file === 'landmark-parts.glb' && reviewMaterial) {
+              mesh.material = reviewMaterial;
+            } else if (matName === 'decal' && name.startsWith('roadsign_')) {
               mesh.material = roadsignDecalMaterial(name);
             } else if (matName === 'decal' && name === 'notice_a') {
               mesh.material = vacantNotice;
@@ -1181,6 +1200,8 @@
       const query = new URLSearchParams(location.search);
 
       function frame(view, keepZoom = false) {
+        const landmark = placements().some(([name]) => slotOf[name]?.kit === 'landmark-parts.glb');
+        camera.fov = view === 'top' && landmark ? 12 : 38;
         const box = new THREE.Box3().setFromObject(stageGroup);
         const size = box.getSize(new THREE.Vector3());
         const centre = box.getCenter(new THREE.Vector3());
@@ -1214,7 +1235,7 @@
         controls.maxDistance = camera.far * 0.95;
         const groundScale = Math.max(1, radius / 6);
         grid.scale.set(groundScale, 1, groundScale);
-        floor.scale.set(groundScale, 1, groundScale);
+        floor.scale.set(groundScale, groundScale, 1);
         controls.update();
         document
           .querySelectorAll('#views [data-view]')
@@ -1355,6 +1376,11 @@
       }
       show();
       if (query.get('view')) frame(query.get('view'));
+      if (reviewMode === 'silhouette') {
+        lightingHandle.update({ background: '#ffffff' });
+        floor.visible = false;
+        grid.visible = false;
+      }
 
       const clock = new THREE.Clock();
       renderer.setAnimationLoop(() => {

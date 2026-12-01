@@ -4,6 +4,25 @@ from facade_layout import facade_layout, mask_sample
 
 
 class FacadeLayoutTest(unittest.TestCase):
+    def test_tháp_cao_và_mặt_cong_giữ_đủ_tầng_và_một_phần_ba_cửa_sáng(self):
+        for columns, rows in ((3, 81), (48, 68)):
+            layout = facade_layout(48, 378, columns, rows)
+            self.assertEqual(len(layout['cells']), columns * rows)
+            self.assertLessEqual(abs(sum(cell['lit'] for cell in layout['cells']) / (columns * rows) - 1 / 3), 1 / (columns * rows))
+            warm = sum(cell['lit'] and cell['warm'] for cell in layout['cells'])
+            self.assertTrue(1 < warm < sum(cell['lit'] for cell in layout['cells']) / 8)
+            for cell in layout['cells'][::columns]:
+                x0, z0, x1, z1 = cell['rect']
+                self.assertEqual(mask_sample(layout, (x0 + x1) / 2, (z0 + z1) / 2)['lit'], cell['lit'])
+
+    def test_tra_ô_giữ_khung_ở_biên_và_lưới_rất_dày(self):
+        layout = facade_layout(4, 8, 3, 4)
+        self.assertFalse(mask_sample(layout, 0, 0)['glass'])
+        self.assertTrue(mask_sample(layout, 0, 1)['lit'])
+        dense = facade_layout(0.06, 0.06, 3, 3)
+        for x, z in ((0, 0.03), (0.02, 0.04), (-0.03, 0)):
+            self.assertFalse(mask_sample(dense, x, z)['glass'])
+
     def test_ba_kiểu_dùng_cùng_nhịp_và_tỉ_lệ_cửa_sáng(self):
         for style in ('curtain', 'punched', 'fins'):
             layout = facade_layout(4, 8, 3, 4, style=style, seed=17)
