@@ -18,6 +18,49 @@ export interface NewSession {
 export class SessionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  async touchPrincipalSession(
+    sessionId: string,
+    principalId: string,
+    transaction: DbTransaction,
+  ): Promise<boolean> {
+    const { count } = await transaction.session.updateMany({
+      where: { id: sessionId, principalId, revokedAt: null, expiresAt: { gt: new Date() } },
+      data: { lastUsedAt: new Date() },
+    });
+    return count === 1;
+  }
+
+  async lockBrowserBinding(
+    browserHash: string,
+    expiresAt: Date,
+    transaction: DbTransaction,
+  ): Promise<void> {
+    await transaction.$executeRaw`INSERT INTO browser_session_bindings (browser_hash, expires_at)
+      VALUES (${browserHash}, ${expiresAt})
+      ON CONFLICT (browser_hash) DO UPDATE SET expires_at = EXCLUDED.expires_at`;
+    const binding = await transaction.browserSessionBinding.findUniqueOrThrow({
+      where: { browserHash },
+    });
+    if (binding.sessionId) {
+      await transaction.session.updateMany({
+        where: { id: binding.sessionId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+  }
+
+  async bindBrowserSession(
+    browserHash: string,
+    sessionId: string,
+    expiresAt: Date,
+    transaction: DbTransaction,
+  ): Promise<void> {
+    await transaction.browserSessionBinding.update({
+      where: { browserHash },
+      data: { sessionId, expiresAt },
+    });
+  }
+
   createSession(data: NewSession, transaction: DbTransaction): Promise<SessionRow> {
     return transaction.session.create({ data });
   }
@@ -40,14 +83,18 @@ export class SessionRepository {
 
   async markRefreshUsed(id: string, now: Date, transaction: DbTransaction): Promise<boolean> {
     const { count } = await transaction.refreshToken.updateMany({
-      where: { id, usedAt: null },
+      where: { id, usedAt: null, expiresAt: { gt: now } },
       data: { usedAt: now },
     });
     return count === 1;
   }
 
-  async touch(sessionId: string, now: Date, transaction: DbTransaction): Promise<void> {
-    await transaction.session.update({ where: { id: sessionId }, data: { lastUsedAt: now } });
+  async touchActive(sessionId: string, now: Date, transaction: DbTransaction): Promise<boolean> {
+    const { count } = await transaction.session.updateMany({
+      where: { id: sessionId, revokedAt: null, expiresAt: { gt: now } },
+      data: { lastUsedAt: now },
+    });
+    return count === 1;
   }
 
   findById(id: string): Promise<SessionRow | null> {
@@ -91,9 +138,10 @@ export class SessionRepository {
   }
 
   async deleteExpired(before: Date): Promise<number> {
-    const { count } = await this.prisma.session.deleteMany({
-      where: { expiresAt: { lt: before } },
-    });
-    return count;
+    const [sessions, bindings] = await Promise.all([
+      this.prisma.session.deleteMany({ where: { expiresAt: { lt: before } } }),
+      this.prisma.browserSessionBinding.deleteMany({ where: { expiresAt: { lt: before } } }),
+    ]);
+    return sessions.count + bindings.count;
   }
 }

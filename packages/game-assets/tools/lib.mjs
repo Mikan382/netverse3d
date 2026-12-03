@@ -1,7 +1,14 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkCoplanar, facadeAssemblies, roomAssemblies } from './coplanar.mjs';
+import {
+  checkCoplanar,
+  facadeAssemblies,
+  riverAssemblies,
+  roadAssemblies,
+  roomAssemblies,
+} from './coplanar.mjs';
+import { paletteRows } from '../runtime/shop-look.mjs';
 import { PREVIEW_SUFFIX } from '../runtime/three-shop.mjs';
 
 const GLB_MAGIC = 0x46546c67;
@@ -294,10 +301,10 @@ function readUvPairs(gltf, bin, accessorIndex) {
   ]);
 }
 
-function isOnPaletteRow([u, v], rowCount, [firstRow, endRow]) {
-  const row = Math.floor(v * rowCount);
-  const onCentre = Math.abs(v - (row + 0.5) / rowCount) <= PALETTE_ROW_TOLERANCE;
-  return u >= 0 && u <= 1 && onCentre && row >= firstRow && row < endRow;
+function isOnPaletteRow([u, v], rows, allowed) {
+  const row = Math.floor(v * rows.length);
+  const onCentre = Math.abs(v - (row + 0.5) / rows.length) <= PALETTE_ROW_TOLERANCE;
+  return u >= 0 && u <= 1 && onCentre && allowed.has(rows[row]);
 }
 
 function checkImagePrimitive(gltf, bin, node, primitive, fail) {
@@ -312,9 +319,11 @@ function checkImagePrimitive(gltf, bin, node, primitive, fail) {
 }
 
 function checkPalette(gltf, bin, nodes, palette, fail) {
-  const surfaceRows = palette.surface.length;
-  const rowCount = surfaceRows + palette.glow.length;
-  const rowsOf = { surface: [0, surfaceRows], glow: [surfaceRows, rowCount] };
+  const rows = paletteRows(palette);
+  const rowsOf = {
+    surface: new Set([...palette.surface, ...(palette.extra?.surface ?? [])]),
+    glow: new Set([...palette.glow, ...(palette.extra?.glow ?? [])]),
+  };
   const images = new Set(palette.images ?? []);
   for (const node of nodes) {
     for (const primitive of gltf.meshes[node.mesh].primitives) {
@@ -329,7 +338,7 @@ function checkPalette(gltf, bin, nodes, palette, fail) {
         fail(`${node.name} has no palette UV`);
       } else if (
         !readUvPairs(gltf, bin, primitive.attributes.TEXCOORD_0).every((pair) =>
-          isOnPaletteRow(pair, rowCount, rowsOf[material]),
+          isOnPaletteRow(pair, rows, rowsOf[material]),
         )
       ) {
         fail(`${node.name} has a palette UV outside ${material} rows`);
@@ -455,10 +464,31 @@ export function checkModel(file, gltf, expected, bin) {
     for (const message of checkCoplanar(gltf, bin, parts, [
       ...roomAssemblies(parts),
       ...facadeAssemblies(parts),
+      ...roadAssemblies(parts),
+      ...riverAssemblies(parts),
     ]))
       fail(message);
   }
   if (expected.lightmap) checkLightmap(gltf, fail);
+  for (const message of checkDataTextures(gltf, bin, expected.dataTextures ?? [])) fail(message);
+  return errors;
+}
+
+export function checkDataTextures(gltf, bin, names) {
+  const errors = [];
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  for (const name of names) {
+    const image = (gltf.images ?? []).find((image) => image.name === name);
+    const view = gltf.bufferViews?.[image?.bufferView];
+    if (!image || !view) {
+      errors.push(`data texture ${name} is missing or not embedded`);
+      continue;
+    }
+    const bytes = bin?.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength);
+    if (image.mimeType !== 'image/png' || !bytes?.subarray(0, 8).equals(signature)) {
+      errors.push(`data texture ${name} must use lossless PNG`);
+    }
+  }
   return errors;
 }
 
@@ -513,6 +543,7 @@ function kitExpectation(kit, palette) {
     file: kit.file,
     kit: true,
     lightmap: kit.lightmap === true,
+    dataTextures: kit.dataTextures ?? [],
     meshes: perPart((spec) => spec.maxTriangles),
     attributes: kit.lightmap === true ? perPart(() => [LIGHTMAP_ATTRIBUTE]) : {},
     anchors: perPart((spec) => spec.anchors ?? []),

@@ -1,3 +1,53 @@
+declare module '@netverse/game-assets/runtime/lighting.mjs' {
+  import type { Light, Scene, WebGLRenderer } from 'three';
+
+  export interface LightingPreset {
+    id: string;
+    exposure: number;
+    environment: {
+      source: string;
+      intensity: number;
+      blur: number;
+    };
+  }
+
+  export interface LightingHandle {
+    readonly preset: LightingPreset;
+    readonly lights: Light[];
+    update(
+      next:
+        string | { [key: string]: unknown; environment?: Partial<LightingPreset['environment']> },
+    ): LightingHandle;
+    setExposure(value: number): LightingHandle;
+    dispose(): void;
+  }
+
+  export function lightingFor(name: string): LightingPreset;
+  export function createBloomPass<
+    TPass extends { strength: number; radius: number; threshold: number },
+  >(
+    THREE: typeof import('three'),
+    BloomPass: new (
+      resolution: import('three').Vector2,
+      strength: number,
+      radius: number,
+      threshold: number,
+    ) => TPass,
+    presetName?: string,
+  ): TPass;
+  export function applyLighting(
+    THREE: typeof import('three'),
+    options: {
+      scene: Scene;
+      renderer: WebGLRenderer;
+      bloomPass?: { strength: number; radius: number; threshold: number };
+      preset: string | LightingPreset;
+      room?: { width: number; depth: number };
+      RoomEnvironment?: new () => Scene;
+    },
+  ): LightingHandle;
+}
+
 declare module '@netverse/game-assets/runtime/shop-look.mjs' {
   export type Wall = 'north' | 'south' | 'east' | 'west';
   export type Vector3Tuple = [number, number, number];
@@ -27,6 +77,7 @@ declare module '@netverse/game-assets/runtime/shop-look.mjs' {
     surface: string[];
     glow: string[];
     images?: string[];
+    extra?: { surface?: string[]; glow?: string[] };
   }
 
   export interface PaletteImage {
@@ -186,4 +237,33 @@ declare module '@netverse/game-assets/runtime/actor-look.mjs' {
     THREE: typeof import('three'),
     options?: { createCanvas?: () => HTMLCanvasElement; toonGradient?: Texture | null },
   ): ActorLook;
+}
+
+declare module '@netverse/game-assets/runtime/model-source.mjs' {
+  type ModelConfig = { kits: { file: string }[]; character: { file: string; lodFile: string } };
+  export function kitByName(config: ModelConfig, kit: string): { file: string } | undefined;
+  export function modelUrl(name: string, options: { config: ModelConfig; base: string }): string;
+}
+
+declare module '@netverse/game-assets/runtime/contact-shadow.mjs' {
+  import type * as THREE from 'three';
+  export function createContactShadow(
+    three: typeof THREE,
+    kit: THREE.Object3D,
+    size?: { width?: number; depth?: number },
+  ): THREE.Mesh;
+}
+
+declare module '@netverse/game-assets/runtime/frame-measurement.mjs' {
+  export interface FrameMeasurement {
+    duration: number;
+    frames: number;
+    fps: number;
+    median: number;
+    p95: number;
+  }
+  export function createFrameMeasurement(duration?: number): {
+    reset(): void;
+    sample(now: number): FrameMeasurement | null;
+  };
 }

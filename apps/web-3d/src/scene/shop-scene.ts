@@ -1,3 +1,9 @@
+import { kitByName, modelUrl } from '@netverse/game-assets/runtime/model-source.mjs';
+import { createContactShadow } from '@netverse/game-assets/runtime/contact-shadow.mjs';
+import {
+  createFrameMeasurement,
+  type FrameMeasurement,
+} from '@netverse/game-assets/runtime/frame-measurement.mjs';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -5,6 +11,12 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  applyLighting,
+  createBloomPass,
+  lightingFor,
+  type LightingHandle,
+} from '@netverse/game-assets/runtime/lighting.mjs';
 import {
   doorwayCell,
   kitAnchors,
@@ -31,6 +43,7 @@ import {
 import { collisionBoxes } from '@netverse/game-shared/collision';
 import type { FloorBox, PlayerState } from '@netverse/game-shared/movement';
 import { createControls } from '../game/controls.ts';
+import { setActiveMonitorScreens } from './monitor-displays.ts';
 import { createSeatDrive, type SeatDrive } from '../game/seat-drive.ts';
 import { nearestSeat, shopSeats, type Seat } from '../game/seats.ts';
 import { CELL_SIZE, shopOpenFloor, shopPerimeter } from '../game/shop-bounds.ts';
@@ -55,13 +68,18 @@ import { QUALITY_PRESETS, pixelRatioFor } from './quality.ts';
 import { createPlayer, type Player, type Spawn } from './player.ts';
 
 export interface ShopAssets {
-  config: { palette: PaletteConfig };
+  config: {
+    palette: PaletteConfig;
+    kits: { file: string }[];
+    character: { file: string; lodFile: string };
+  };
   ids: string[];
   recipes: Record<string, ShopRecipe>;
   station: GLTF;
   room: GLTF;
   signs: GLTF;
   player: GLTF;
+  contactShadow: GLTF;
   anchors: KitAnchors;
   rows: string[];
 }
@@ -69,6 +87,8 @@ export interface ShopAssets {
 export interface ShopScene {
   setRecipe(id: string): void;
   setQuality(level: QualityLevel): void;
+  setContactShadows(enabled: boolean): void;
+  lightingPresetId(): string;
   rendererName(): string;
   simulateContextLoss(): boolean;
   seats(): readonly Seat[];
@@ -83,6 +103,7 @@ export interface ShopSceneOptions {
   recipeId: string;
   quality: QualityLevel;
   onStats?: (stats: SceneStats) => void;
+  onFrameMetrics?: (metrics: FrameMeasurement | null) => void;
   onState?: (state: SceneState) => void;
   onError?: (message: string) => void;
   onNearbySeat?: (seatId: string | null) => void;
@@ -90,54 +111,10 @@ export interface ShopSceneOptions {
   onLeaveRequest?: () => void;
 }
 
-interface LightPreset {
-  sky: string;
-  ground: string;
-  ambient: number;
-  points: [string, string];
-  bloom: number;
-  exposure: number;
-}
-
 const YAW = { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 } as const;
 const CONTEXT_RESTORE_DELAY = 400;
 const SEAT_CLIPS = ['sit_down', 'stand_up'] as const;
 const STATS_INTERVAL = 0.5;
-const ENVIRONMENT_BLUR = 0.04;
-const LIGHTING: Record<ShopRecipe['lighting'], LightPreset> = {
-  neon: {
-    sky: '#4a36b8',
-    ground: '#120c24',
-    ambient: 0.5,
-    points: ['#a66bff', '#5ce1ff'],
-    bloom: 0.35,
-    exposure: 1,
-  },
-  dim: {
-    sky: '#1f3a44',
-    ground: '#06100f',
-    ambient: 0.35,
-    points: ['#1ee8d2', '#0aa0ff'],
-    bloom: 0.3,
-    exposure: 0.9,
-  },
-  warm: {
-    sky: '#ffb347',
-    ground: '#1a110a',
-    ambient: 0.7,
-    points: ['#ff9f1c', '#ff6f3c'],
-    bloom: 0.15,
-    exposure: 1.05,
-  },
-  daylight: {
-    sky: '#ffffff',
-    ground: '#8899aa',
-    ambient: 1.4,
-    points: ['#ffffff', '#ffffff'],
-    bloom: 0.05,
-    exposure: 1.1,
-  },
-};
 
 export async function loadShopAssets(base: string): Promise<ShopAssets> {
   const json = async <T>(path: string): Promise<T> => {
@@ -155,12 +132,13 @@ export async function loadShopAssets(base: string): Promise<ShopAssets> {
     ),
   );
   const loader = new GLTFLoader();
-  const model = (file: string) => loader.loadAsync(`${base}/exported/${file}`);
-  const [station, room, signs, player] = await Promise.all([
-    model('station-parts.glb'),
-    model('room-kit.glb'),
-    model('sign-parts.glb'),
-    model('player.glb'),
+  const model = (file: string) => loader.loadAsync(modelUrl(file, { config, base }));
+  const [station, room, signs, player, contactShadow] = await Promise.all([
+    model(kitByName(config, 'station-parts')!.file),
+    model(kitByName(config, 'room-kit')!.file),
+    model(kitByName(config, 'sign-parts')!.file),
+    model(config.character.file),
+    model(kitByName(config, 'contact-shadow')!.file),
   ]);
   return {
     config,
@@ -170,6 +148,7 @@ export async function loadShopAssets(base: string): Promise<ShopAssets> {
     room,
     signs,
     player,
+    contactShadow,
     anchors: { ...kitAnchors(station.parser.json), ...kitAnchors(room.parser.json) },
     rows: paletteRows(config.palette),
   };
@@ -178,7 +157,14 @@ export async function loadShopAssets(base: string): Promise<ShopAssets> {
 function disposeGroup(group: THREE.Group): void {
   group.traverse((object) => {
     if ((object as THREE.InstancedMesh).isInstancedMesh) {
-      (object as THREE.InstancedMesh).dispose();
+      const instanced = object as THREE.InstancedMesh;
+      instanced.dispose();
+      if (instanced.userData.ownedMaterial) {
+        const materials = Array.isArray(instanced.material)
+          ? instanced.material
+          : [instanced.material];
+        materials.forEach((material) => material.dispose());
+      }
     } else if ((object as THREE.Mesh).isMesh && !(object as THREE.SkinnedMesh).isSkinnedMesh) {
       const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
       mesh.geometry.dispose();
@@ -227,10 +213,8 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
     antialias: true,
     powerPreference: 'high-performance',
   });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.info.autoReset = false;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0d0a18');
   renderer.localClippingEnabled = true;
   const camera = new THREE.PerspectiveCamera(FAR_FIELD_OF_VIEW, 1, 0.1, 80);
   const cutPlanes = cutaways([0, 0, 0], { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }).map(
@@ -238,13 +222,17 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
   );
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.4, 0.85);
+  const bloom = createBloomPass(THREE, UnrealBloomPass);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const content = new THREE.Group();
-  const lights = new THREE.Group();
-  scene.add(content, lights);
+  scene.add(content);
   const clock = new THREE.Clock();
+  const frameMeasurement = options.onFrameMetrics ? createFrameMeasurement() : null;
+  const resetFrameMetrics = () => {
+    frameMeasurement?.reset();
+    options.onFrameMetrics?.(null);
+  };
   const state: SceneState = {
     recipeId: options.recipeId,
     quality: options.quality,
@@ -254,8 +242,9 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
     lost: false,
     ready: false,
     face: false,
+    seatReady: false,
   };
-  let pmrem: THREE.PMREMGenerator | null = null;
+  let lightingHandle: LightingHandle | null = null;
   let materialSets: ShopMaterials[] = [];
   let player: Player | null = null;
   const controls = createControls(canvas, window);
@@ -272,18 +261,14 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
   let stationGroup: THREE.Object3D | null = null;
   let seatDrive: SeatDrive<Seat> | null = null;
   let chairOut = 0;
+  let chairShadows = new Map<string, THREE.Mesh>();
+  let contactShadowsEnabled = true;
+  const contactShadows = new Set<THREE.Mesh>();
   let standing: PlayerState = { x: 0, z: 0, yaw: 0 };
   let frames = 0;
   let elapsed = 0;
 
   const emit = () => onState({ ...state });
-
-  function buildEnvironment(): void {
-    scene.environment?.dispose();
-    pmrem?.dispose();
-    pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), ENVIRONMENT_BLUR).texture;
-  }
 
   function resize(): void {
     const host = canvas.parentElement ?? canvas;
@@ -297,36 +282,57 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
   }
 
   function applyQuality(): void {
+    resetFrameMetrics();
     const preset = QUALITY_PRESETS[state.quality];
     const ratio = pixelRatioFor(state.quality, window.devicePixelRatio);
     renderer.setPixelRatio(ratio);
     composer.setPixelRatio(ratio);
-    scene.environmentIntensity = preset.environmentIntensity;
+    const recipe = assets.recipes[state.recipeId];
+    if (lightingHandle && recipe) {
+      const baseIntensity = lightingFor(recipe.lighting).environment.intensity;
+      lightingHandle.update({
+        environment: { intensity: baseIntensity * preset.environmentIntensity },
+      });
+    }
     bloom.enabled = preset.bloom;
+    renderer.shadowMap.enabled = false;
+    for (const shadow of contactShadows) {
+      shadow.visible = contactShadowsEnabled && preset.shadowTechnique === 'contact';
+    }
     resize();
   }
 
   function relight(recipe: ShopRecipe): void {
-    const preset = LIGHTING[recipe.lighting] ?? LIGHTING.neon;
-    lights.clear();
-    lights.add(new THREE.HemisphereLight(preset.sky, preset.ground, preset.ambient));
-    const [width, depth] = recipe.layout.cells;
-    preset.points.forEach((color, index) => {
-      const light = new THREE.PointLight(color, 18, 12, 1.6);
-      const side = index ? 1 : -1;
-      light.position.set(side * (width - 0.5), 3.1, -side * (depth - 0.5));
-      lights.add(light);
+    lightingHandle?.dispose();
+    lightingHandle = applyLighting(THREE, {
+      scene,
+      renderer,
+      bloomPass: bloom,
+      preset: lightingFor(recipe.lighting),
+      room: { width: recipe.layout.cells[0], depth: recipe.layout.cells[1] },
+      RoomEnvironment,
     });
-    bloom.strength = preset.bloom;
-    renderer.toneMappingExposure = preset.exposure;
+    applyQuality();
   }
 
   function play(delta: number): void {
     if (!player) return;
     const turn = controls.takeTurn();
-    orbit = zoomOrbit(turnOrbit(orbit, turn.right, turn.down), controls.takeZoom());
+    const zoom = controls.takeZoom();
+    orbit = zoomOrbit(turnOrbit(orbit, turn.right, turn.down), zoom);
     driveSeat(delta);
     const frame = walk.advance(delta, controls.intent(), orbit.yaw);
+    if (
+      frameMeasurement &&
+      (turn.right !== 0 ||
+        turn.down !== 0 ||
+        zoom !== 0 ||
+        frame.player.x !== player.root.position.x ||
+        frame.player.z !== player.root.position.z ||
+        frame.player.yaw !== player.root.rotation.y)
+    ) {
+      resetFrameMetrics();
+    }
     player.moveTo(frame.player);
     if (frame.clip) player.playClip(frame.clip);
     if (!walk.held()) standing = frame.player;
@@ -361,6 +367,11 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
   function driveSeat(delta: number): void {
     if (!seatDrive || !player) return;
     const frame = seatDrive.step(delta, walk.position());
+    const seatReady = seatDrive.ready();
+    if (state.seatReady !== seatReady) {
+      state.seatReady = seatReady;
+      emit();
+    }
     if (frame.hold) walk.hold(frame.hold);
     else walk.release();
     if (frame.clip) player.playClip(frame.clip);
@@ -369,6 +380,7 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
       const [dx, dz] = slideBack(yaw, frame.chair);
       const [x = 0, y = 0, z = 0] = position;
       placeInstance(THREE, stationGroup, part, index, [x + dx, y, z + dz], yaw);
+      chairShadows.get(frame.seat.seatId)?.position.set(x + dx, y + 0.012, z + dz);
       chairOut = frame.chair;
     }
   }
@@ -381,12 +393,18 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
     else if (!seatDrive.seated()) seatDrive.sit(seat, standing);
   }
 
+  function applyMonitorEmissive(activeSeatId: string | null): void {
+    if (stationGroup) setActiveMonitorScreens(stationGroup, seats, activeSeatId);
+  }
+
   function clearContent(): void {
     disposeGroup(content);
     if (signs) disposeSigns(signs);
     signs = null;
     player?.dispose();
     player = null;
+    chairShadows.clear();
+    contactShadows.clear();
     materialSets.forEach(disposeMaterials);
     materialSets = [];
     seats = [];
@@ -397,6 +415,7 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
   }
 
   function build(resume = false): void {
+    resetFrameMetrics();
     clearContent();
     const recipe = assets.recipes[state.recipeId];
     if (!recipe) throw new Error(`unknown recipe ${state.recipeId}`);
@@ -421,6 +440,20 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
     content.add(buildShop(THREE, assets.room.scene, room, materialsOf(assets.room)));
     stationGroup = buildShop(THREE, assets.station.scene, stations, materialsOf(assets.station));
     content.add(stationGroup);
+    chairShadows = new Map(
+      stationSeats.map((seat) => {
+        const shadow = createContactShadow(THREE, assets.contactShadow.scene, {
+          width: 0.9,
+          depth: 0.9,
+        });
+        const [x = 0, y = 0, z = 0] = seat.mount.position;
+        shadow.position.set(x, y + 0.012, z);
+        shadow.visible = contactShadowsEnabled;
+        contactShadows.add(shadow);
+        stationGroup!.add(shadow);
+        return [seat.seatId, shadow];
+      }),
+    );
     const signMaterials = materialsOf(assets.signs);
     signs = buildSigns(
       THREE,
@@ -435,6 +468,13 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
     }
     content.add(signs);
     player = createPlayer(THREE, assets.player, spawn);
+    const playerShadow = createContactShadow(THREE, assets.contactShadow.scene, {
+      width: 1.1,
+      depth: 0.8,
+    });
+    playerShadow.visible = contactShadowsEnabled;
+    contactShadows.add(playerShadow);
+    player.root.add(playerShadow);
     content.add(player.root);
     walk.place(spawn, obstacles);
     furniture = stationBoxes;
@@ -446,7 +486,9 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
       stand_up: lengthOf(SEAT_CLIPS[1]),
     });
     chairOut = 0;
+    state.seatReady = false;
     applySeating(true);
+    applyMonitorEmissive(seatedAt);
     openFloor = shopOpenFloor(recipe.layout.cells);
     doorWall = recipe.layout.door.wall;
     if (!resume) orbit = { ...DEFAULT_ORBIT, yaw: spawn.yaw + CORNER_VIEW_TURN };
@@ -477,6 +519,10 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
     player?.update(delta);
     renderer.info.reset();
     composer.render();
+    if (frameMeasurement && !document.hidden) {
+      const measurement = frameMeasurement.sample(performance.now());
+      if (measurement) options.onFrameMetrics?.(measurement);
+    }
     frames += 1;
     elapsed += delta;
     state.frames += 1;
@@ -494,19 +540,17 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
 
   const onContextLost = (event: Event) => {
     event.preventDefault();
+    resetFrameMetrics();
     state.lost = true;
     state.ready = false;
     clearContent();
-    scene.environment?.dispose();
-    scene.environment = null;
-    pmrem?.dispose();
-    pmrem = null;
+    lightingHandle?.dispose();
+    lightingHandle = null;
     emit();
   };
   const onContextRestored = () => {
     state.lost = false;
     state.restored = true;
-    buildEnvironment();
     resize();
     controls.takeTurn();
     controls.takeZoom();
@@ -514,6 +558,7 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
     rebuild(true);
     renderer.setAnimationLoop(tick);
   };
+  document.addEventListener('visibilitychange', resetFrameMetrics);
   canvas.addEventListener('webglcontextlost', onContextLost);
   canvas.addEventListener('webglcontextrestored', onContextRestored);
 
@@ -523,19 +568,19 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
   function dispose(): void {
     renderer.setAnimationLoop(null);
     controls.dispose();
+    document.removeEventListener('visibilitychange', resetFrameMetrics);
     observer.disconnect();
     canvas.removeEventListener('webglcontextlost', onContextLost);
     canvas.removeEventListener('webglcontextrestored', onContextRestored);
     clearContent();
-    scene.environment?.dispose();
-    pmrem?.dispose();
+    lightingHandle?.dispose();
+    lightingHandle = null;
     composer.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
   }
 
   try {
-    buildEnvironment();
     applyQuality();
     build();
   } catch (reason) {
@@ -551,10 +596,20 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
       state.recipeId = id;
       rebuild();
     },
+    setContactShadows(enabled) {
+      resetFrameMetrics();
+      contactShadowsEnabled = enabled;
+      for (const shadow of contactShadows) {
+        shadow.visible = enabled && QUALITY_PRESETS[state.quality].shadowTechnique === 'contact';
+      }
+    },
     setQuality(level) {
       state.quality = level;
       applyQuality();
       emit();
+    },
+    lightingPresetId() {
+      return lightingHandle?.preset.id ?? '';
     },
     rendererName() {
       const gl = renderer.getContext();
@@ -570,6 +625,7 @@ export function createShopScene(options: ShopSceneOptions): ShopScene {
       seatedAt = seated;
       takenSeats = new Set(taken);
       applySeating();
+      applyMonitorEmissive(seated);
     },
     use,
     simulateContextLoss() {
