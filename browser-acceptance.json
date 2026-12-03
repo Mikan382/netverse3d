@@ -1,0 +1,164 @@
+{
+  "reports": [
+    {
+      "player": null,
+      "minBots": 0.5201868658000555,
+      "minPlayer": null,
+      "bots": [
+        {
+          "travelled": 586.2403872574648,
+          "stopped": 0,
+          "maxStopped": 8.566666666666647,
+          "crossings": 30,
+          "redEntries": 0,
+          "redContinued": 65
+        },
+        {
+          "travelled": 548.1132488967696,
+          "stopped": 0,
+          "maxStopped": 9.866666666666642,
+          "crossings": 24,
+          "redEntries": 0,
+          "redContinued": 78
+        }
+      ]
+    },
+    {
+      "player": {
+        "x": 0,
+        "y": 0.15,
+        "z": 2.5
+      },
+      "minBots": 1.6661745779029982,
+      "minPlayer": 0.8721126439995499,
+      "bots": [
+        {
+          "travelled": 559.4559584830586,
+          "stopped": 0,
+          "maxStopped": 1.7333333333333354,
+          "crossings": 0,
+          "redEntries": 0,
+          "redContinued": 0
+        },
+        {
+          "travelled": 577.4037704719699,
+          "stopped": 0,
+          "maxStopped": 9.53333333333331,
+          "crossings": 58,
+          "redEntries": 0,
+          "redContinued": 27
+        }
+      ]
+    },
+    {
+      "player": {
+        "x": 6,
+        "y": 0.085,
+        "z": 2.5
+      },
+      "minBots": 1.6500957545125896,
+      "minPlayer": 0.8576338364671983,
+      "bots": [
+        {
+          "travelled": 606.274860879662,
+          "stopped": 0,
+          "maxStopped": 1.7333333333333354,
+          "crossings": 0,
+          "redEntries": 0,
+          "redContinued": 0
+        },
+        {
+          "travelled": 379.2176834549188,
+          "stopped": 1.633333333333335,
+          "maxStopped": 1.8000000000000023,
+          "crossings": 0,
+          "redEntries": 0,
+          "redContinued": 0
+        }
+      ]
+    },
+    {
+      "player": {
+        "x": 6,
+        "y": 0.085,
+        "z": 5.5
+      },
+      "minBots": 0.5200778177799696,
+      "minPlayer": 2.7343737857140162,
+      "bots": [
+        {
+          "travelled": 572.5747965707279,
+          "stopped": 0,
+          "maxStopped": 4.499999999999994,
+          "crossings": 0,
+          "redEntries": 0,
+          "redContinued": 0
+        },
+        {
+          "travelled": 565.8165563470069,
+          "stopped": 0,
+          "maxStopped": 3.299999999999998,
+          "crossings": 0,
+          "redEntries": 0,
+          "redContinued": 0
+        }
+      ]
+    }
+  ],
+  "captureTime": 156,
+  "captureBots": [
+    {
+      "x": 5.72,
+      "y": 0.027554938022141002,
+      "z": 5.058114907862623,
+      "yaw": 0,
+      "walking": true,
+      "crossing": "west"
+    },
+    {
+      "x": 5.72,
+      "y": 0.02,
+      "z": 3.7024740113597385,
+      "yaw": 0,
+      "walking": true,
+      "crossing": "west"
+    }
+  ],
+  "phase": {
+    "arms": {
+      "west": {
+        "vehicle": "green",
+        "pedestrian": "stop",
+        "remaining": 8
+      },
+      "north": {
+        "vehicle": "red",
+        "pedestrian": "stop",
+        "remaining": 13
+      },
+      "south": {
+        "vehicle": "red",
+        "pedestrian": "stop",
+        "remaining": 26
+      }
+    },
+    "crossings": {
+      "west": "stop"
+    }
+  },
+  "metrics": {
+    "calls": 100,
+    "triangles": 57471
+  },
+  "ui": {
+    "placed": {
+      "x": 0.9924251515892752,
+      "y": 0.15,
+      "z": 2.501401524117597
+    },
+    "roadRejected": true,
+    "shadowsToggle": true,
+    "recipeRebuilds": 3
+  },
+  "errors": []
+}
