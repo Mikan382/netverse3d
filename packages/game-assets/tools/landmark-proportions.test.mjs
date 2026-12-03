@@ -204,3 +204,26 @@ test('lệnh nghiệm thu đầy đủ trả mã lỗi khi vẫn còn số đo c
   assert.equal(report.unverified, 20);
   assert.equal(report.complete, false);
 });
+
+test('không thể xoá mục chưa có nguồn hoặc lặp mục đạt để tạo báo cáo đầy đủ giả', (t) => {
+  if (isLfsPointer(content)) return t.skip('Workflow assets tải nội dung GLB thật.');
+  assert.throws(
+    () => auditLandmarks(content, dimensions, { ...references, measurements: [] }),
+    /Incomplete reference coverage/,
+  );
+  const onlyComparable = references.measurements.filter(
+    (row) => row.evidence === 'published-number' || row.evidence === 'dimensioned-design',
+  );
+  assert.throws(
+    () => auditLandmarks(content, dimensions, { ...references, measurements: onlyComparable }),
+    /Incomplete reference coverage/,
+  );
+  assert.throws(
+    () =>
+      auditLandmarks(content, dimensions, {
+        ...references,
+        measurements: [...references.measurements, references.measurements[0]],
+      }),
+    /Incomplete reference coverage/,
+  );
+});

@@ -148,6 +148,8 @@ export function auditLandmarks(content, dimensions, references) {
   if (isLfsPointer(content))
     throw new Error('Download the landmark GLB with Git LFS before measuring');
   if (references.maxErrorPercent !== 5) throw new RangeError('ADR-0044 requires a 5 percent limit');
+  if (!Array.isArray(references.measurements) || references.measurements.length === 0)
+    throw new TypeError('Incomplete reference coverage');
   const gltf = readGlb(content);
   const binary = readGlbBinary(content);
   const measurements = [];
@@ -158,7 +160,19 @@ export function auditLandmarks(content, dimensions, references) {
         measurePart(gltf, binary, dimensions, name, suffix),
       ]),
     );
+    const expected = Object.entries(models).flatMap(([name, metrics]) =>
+      Object.keys(metrics).map((metric) => `${name}.${metric}`),
+    );
+    const covered = new Set(references.measurements.map((row) => row.id));
+    if (
+      covered.size !== references.measurements.length ||
+      covered.size !== expected.length ||
+      expected.some((id) => !covered.has(id))
+    )
+      throw new TypeError('Incomplete reference coverage');
     for (const reference of references.measurements) {
+      if (reference.id !== `${reference.landmark}.${reference.metric}`)
+        throw new TypeError(`Invalid reference identifier: ${reference.id}`);
       const source = references.sources[reference.source];
       if (!source?.url?.startsWith('https://') || !reference.locator)
         throw new TypeError(`Missing source: ${reference.id}`);
