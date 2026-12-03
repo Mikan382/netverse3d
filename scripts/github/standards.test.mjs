@@ -149,3 +149,43 @@ test('tài liệu hướng dẫn đồng bộ metadata từ form và xử lý ne
   assert.match(runbook, /scripts\/github\/backlog\.mjs/);
   assert.match(runbook, /Closes #/);
 });
+
+test('mẫu PR có bảng đối chiếu từng tiêu chí Xong khi nào', () => {
+  const template = readFileSync('.github/pull_request_template.md', 'utf8');
+  assert.match(template, /^## Đối chiếu Xong khi nào$/m);
+  assert.match(template, /^\|\s*AC\s*\|\s*Kết quả\s*\|\s*Bằng chứng\s*\|$/m);
+  assert.doesNotMatch(template, /Đã đáp ứng các mục "Xong khi nào"/);
+});
+
+test('tài liệu đóng góp nêu ngữ pháp AC, dòng Kiểm, ca âm và câu hỏi mở', () => {
+  const guide = readFileSync('CONTRIBUTING.md', 'utf8');
+  assert.match(guide, /AC-1/);
+  assert.match(guide, /Kiểm:/);
+  assert.match(guide, /ca âm/);
+  assert.match(guide, /Câu hỏi mở/);
+  assert.match(guide, /ADR-0046/);
+  assert.match(guide, /#383/);
+});
+
+test('tài liệu đóng góp hướng dẫn tiêu chí cho việc mỹ thuật bằng mã tiêu chí', () => {
+  const guide = readFileSync('CONTRIBUTING.md', 'utf8');
+  assert.match(guide, /art-criteria\.md/);
+  assert.match(guide, /ADR-0044/);
+  assert.match(guide, /không sửa tay `\.glb`/i);
+});
+
+test('quy tắc làm việc có giao thức thi hành issue', () => {
+  const rules = readFileSync('AGENTS.md', 'utf8');
+  const section = rules.split(/^## /m).find((part) => part.startsWith('Thi hành một issue'));
+  assert.ok(section, 'thiếu mục Thi hành một issue');
+  assert.match(section, /Câu hỏi mở/);
+  assert.match(section, /không sửa thân issue/i);
+  assert.match(section, /Đối chiếu Xong khi nào/);
+  assert.match(section, /ADR-0046/);
+});
+
+test('luồng làm việc trỏ người merge về bảng đối chiếu AC', () => {
+  const workflow = readFileSync('docs/wiki/team/workflow.md', 'utf8');
+  assert.match(workflow, /Đối chiếu Xong khi nào/);
+  assert.match(workflow, /ADR-0046/);
+});
