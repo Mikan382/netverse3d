@@ -39,6 +39,20 @@ def rounded_rect(cx, cy, hw, hh, radius, corner=3):
     return points
 
 
+def outward_faces(verts, faces):
+    uses = {}
+    for face in faces:
+        for a, b in zip(face, list(face[1:]) + [face[0]]):
+            key = (min(a, b), max(a, b))
+            uses[key] = uses.get(key, 0) + 1
+    if any(count != 2 for count in uses.values()):
+        return faces
+    points = [Vector(v) for v in verts]
+    volume = sum(points[face[0]].dot(points[face[i]].cross(points[face[i + 1]]))
+                 for face in faces for i in range(1, len(face) - 1))
+    return [list(reversed(face)) for face in faces] if volume < 0 else faces
+
+
 def lerp_table(table, x):
     if x <= table[0][0]:
         return table[0][1]
@@ -178,7 +192,7 @@ class HeroPart:
 
     def add_cage(self, verts, faces, rows, levels=1, creases=None, smooth=True, cutters=None, cut_row='soft'):
         mesh = bpy.data.meshes.new('cage')
-        mesh.from_pydata([tuple(v) for v in verts], [], faces)
+        mesh.from_pydata([tuple(v) for v in verts], [], outward_faces(verts, faces))
         for row_name in ALL_ROWS + ['cut']:
             mesh.materials.append(row_material(row_name))
         for polygon, row in zip(mesh.polygons, rows):
@@ -260,15 +274,15 @@ class HeroPart:
                 point + (side * math.cos(2 * math.pi * s / sides) + up * math.sin(2 * math.pi * s / sides)) * radius
                 for s in range(sides)
             ])
-        if closed:
-            rings.append(rings[0])
         verts, faces = [], []
         for ring in rings:
             verts.extend(ring)
-        for r in range(len(rings) - 1):
+        spans = len(rings) if closed else len(rings) - 1
+        for r in range(spans):
+            following = (r + 1) % len(rings)
             for s in range(sides):
                 n = (s + 1) % sides
-                faces.append([r * sides + s, (r + 1) * sides + s, (r + 1) * sides + n, r * sides + n])
+                faces.append([r * sides + s, following * sides + s, following * sides + n, r * sides + n])
         if not closed:
             faces.append(list(range(sides)))
             last = (len(rings) - 1) * sides
