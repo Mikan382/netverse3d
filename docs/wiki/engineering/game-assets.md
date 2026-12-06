@@ -204,6 +204,32 @@ Lô tiệm của khu mẫu là `lo-1` của khối `districts[0].blocks[1]` (`he
 
 `runtime/city-map.mjs` cung cấp `cityMapIssues`, `cityPlan`, `mapBounds(map, { blocks })`, `junctionPlanFor` và `stopLinesFor`. Mã kiểm trả đường dẫn cùng mã `block-missing`, `block-invalid`, `duplicate-id`, `junction-kind-arms`, `road-end-no-arm`, `stop-line-range`, `road-not-axis`, `road-gap`, `junction-arm-road`, `signal-order-arm`, `lot-on-road`, `lot-overlap`, `shop-lot-no-sidewalk`, `unregistered` hoặc `pending-resolved`. Vạch dừng tính từ hình học làn và khoảng cách tới tâm nút; dữ liệu được nối với pha đèn qua plan. Xe theo làn rẽ để chặng sau.
 
+### Dựng cả khu từ một hợp đồng
+
+`runtime/district-scene.mjs` cung cấp `buildDistrict(THREE, map, { blocks, config, base, loader, signal })`. `blocks` là bảng khối theo mã; `config` là `assets.config.json`; `base` là URL gốc chứa `exported/`. Hàm kiểm schema map và mọi block được tham chiếu trước khi lắp, dùng `cityPlan` và `mapBounds`, rồi nạp các bộ cần thiết qua `modelUrl` và `GLTFLoader`. Có thể truyền một loader có `loadAsync(url)` để kiểm thử hoặc dùng kho model của consumer. Builder không đặt đèn, camera, điều khiển hay collision.
+
+```js
+import { buildDistrict } from '../runtime/district-scene.mjs';
+
+const district = await buildDistrict(THREE, cityMap, {
+  blocks,
+  config,
+  base: '/game-assets',
+  signal: controller.signal,
+});
+scene.add(district.group);
+console.log(district.bounds, district.placements, district.pendingPlacements);
+district.dispose();
+```
+
+`placements` là kế hoạch logic đã dựng, không phải số child hoặc draw call của Three.js. `pendingPlacements` giữ các món được khai chờ hợp lệ cùng số issue; chúng không có mesh trong group. Dữ liệu sai trả lỗi `Invalid city map` với mã và đường dẫn, thành phần không đăng ký trả `Unregistered component`, part thiếu trong model trả `Missing model part`, còn lỗi tải/parse nêu tên bộ. Không trả group hoàn thành một phần nếu bất kỳ model bắt buộc nào lỗi. `signal` hủy trước hoặc trong lúc tải khiến lời gọi thất bại; kết quả tới muộn không được gắn vào cảnh.
+
+`runtime/generated/district-validators.mjs` là validator ESM sinh bằng Ajv từ schema gốc map và block; browser không cần Ajv, `require`, tải schema hay biên dịch động. Sau khi schema thay đổi, chạy `pnpm --filter @netverse/game-assets validators:generate`; `validators:check` và test đối chiếu mã sinh chặn bản cũ. Không sửa tay mã sinh. Lỗi block nêu mã khối cùng đường dẫn dữ liệu sai. Test HTTP dùng Chrome, module Three.js local và GLTFLoader mặc định với model fixture; không cần mạng CDN hoặc mô hình LFS. Khi máy không có Chrome, ca này được báo bỏ qua.
+
+Khi hủy hoặc một model tải lỗi, nguồn riêng đã nhận được dọn ngay; các model về muộn được dọn khi nhận, không chờ một yêu cầu khác còn treo.
+
+`dispose()` gọi nhiều lần an toàn: gỡ group khỏi parent, dọn buffer instancing và material do lần dựng tạo. Loader mặc định thuộc builder nên geometry, material và texture của model nạp riêng cũng được dọn. Khi truyền loader của consumer, model và texture nguồn được coi là dùng chung, builder không dọn chúng; consumer dọn nguồn sau khi mọi handle dùng chung đã kết thúc. Với loader giả hoặc loader riêng do builder quản lý, đặt `ownsLoadedModels: true` để builder chịu trách nhiệm dọn nguồn, kể cả khi tải lỗi hoặc hủy. Nếu nhiều khu dùng cùng model, giữ mặc định `ownsLoadedModels: false` khi truyền loader chung. `dispose` không dọn đèn hay renderer của consumer.
+
 ### Cổng thành phần đăng ký
 
 Dữ liệu khối phố, bản đồ thành phố và công thức tiệm chỉ được tham chiếu bộ, ô và biến thể đã khai trong `assets.config.json`. Món chưa có khai trong `pending` với bộ, ô và số issue; khi món đã đăng ký phải xoá mục chờ. Cổng kiểm dùng lại kiểm tra công thức, khối phố và bản đồ, báo tên tệp cùng thành phần sai.
