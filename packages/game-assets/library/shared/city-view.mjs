@@ -100,7 +100,6 @@ export function createCityView(canvas, host, { onLockError = () => {} } = {}) {
   const resize = () => {
     if (disposed || !host.clientWidth || !host.clientHeight) return;
     fitRenderer(renderer, camera, host);
-    if (active && mode === 'top') setView('top');
   };
   const observer = new ResizeObserver(resize);
   observer.observe(host);
@@ -148,7 +147,15 @@ export function createCityView(canvas, host, { onLockError = () => {} } = {}) {
       if (walking.isLocked) walking.unlock();
     },
     metrics() {
-      return { calls, triangles, view: mode, camera: camera.position.toArray(), active };
+      return {
+        calls,
+        triangles,
+        view: mode,
+        camera: camera.position.toArray(),
+        target: orbit.target.toArray(),
+        aspect: camera.aspect,
+        active,
+      };
     },
     dispose() {
       if (disposed) return;

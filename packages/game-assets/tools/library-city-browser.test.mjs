@@ -14,8 +14,88 @@ const require = createRequire(import.meta.url);
 const threeRoot = dirname(dirname(require.resolve('three')));
 const read = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
 
+const distance = (a, b) => Math.hypot(...a.map((value, index) => value - b[index]));
+
+async function drag(browser, from, to, button) {
+  const buttons = button === 'left' ? 1 : 2;
+  await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...from });
+  await browser.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...from,
+    button,
+    buttons,
+    clickCount: 1,
+  });
+  await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...to, button, buttons });
+  await browser.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    ...to,
+    button,
+    buttons: 0,
+    clickCount: 1,
+  });
+}
+
+async function checkResize(browser) {
+  const initial = await browser.evaluate('window.__cityMetrics()');
+  const centre = await browser.evaluate(
+    `(() => { const box = document.querySelector('#city-gl').getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; })()`,
+  );
+  await drag(browser, centre, { x: centre.x + 100, y: centre.y + 30 }, 'left');
+  await drag(browser, centre, { x: centre.x + 40, y: centre.y + 20 }, 'right');
+  await browser.send('Input.dispatchMouseEvent', {
+    type: 'mouseWheel',
+    ...centre,
+    deltaX: 0,
+    deltaY: -150,
+  });
+  await browser.waitFor(
+    `(() => {
+    const next = window.__cityMetrics(), last = window.__cityLastPose;
+    window.__cityLastPose = next;
+    return last && Math.hypot(...next.camera.map((value, index) => value - last.camera[index])) < 0.00001 && Math.hypot(...next.target.map((value, index) => value - last.target[index])) < 0.00001;
+  })()`,
+    30000,
+  );
+  const before = await browser.evaluate('window.__cityMetrics()');
+  assert.ok(distance(initial.camera, before.camera) > 0.01);
+  assert.ok(distance(initial.target, before.target) > 0.01);
+  await browser.send('Emulation.setDeviceMetricsOverride', {
+    width: 900,
+    height: 760,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await browser.waitFor(
+    `window.__cityMetrics().aspect !== ${before.aspect} && document.querySelector('#city-gl').width === document.querySelector('#city-host').clientWidth`,
+  );
+  const after = await browser.evaluate(
+    `({ ...window.__cityMetrics(), expectedAspect: document.querySelector('#city-host').clientWidth / document.querySelector('#city-host').clientHeight })`,
+  );
+  assert.ok(
+    distance(before.camera, after.camera) < 0.001,
+    'Resize must preserve the inspected camera position',
+  );
+  assert.ok(
+    distance(before.target, after.target) < 0.001,
+    'Resize must preserve the inspected orbit target',
+  );
+  assert.equal(after.aspect, after.expectedAspect);
+  await browser.evaluate(`document.querySelector('#city-reset').click()`);
+  const reset = await browser.evaluate('window.__cityMetrics()');
+  assert.ok(distance(reset.camera, after.camera) > 0.01);
+  assert.ok(distance(reset.target, initial.target) < 0.001);
+  await browser.send('Emulation.setDeviceMetricsOverride', {
+    width: 1280,
+    height: 960,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await browser.waitFor(`window.__cityMetrics().aspect !== ${reset.aspect}`);
+}
+
 test(
-  'mở Thành phố qua thanh mục, đổi camera, đi bộ, mở đúng món và trở lại; map lạ báo lỗi',
+  'mở Thành phố, giữ góc đã soi khi resize, reset, đổi camera và catalog; map lạ báo lỗi',
   { skip: !findChrome() },
   async () => {
     const map = read('city-maps/khu-mau.json');
@@ -99,6 +179,7 @@ test(
         [...byKit.values()].reduce((sum, parts) => sum + parts.size, 0),
       );
       assert.equal(summary.metrics.view, 'top');
+      await checkResize(browser);
       await browser.evaluate(
         `const select = document.querySelector('#city-view'); select.value = 'walk'; select.dispatchEvent(new Event('change'));`,
       );
