@@ -327,6 +327,9 @@
       import { applyLighting, lightingFor } from '../runtime/lighting.mjs';
       import { TOWER_EXAMPLES, MIDRISE_EXAMPLES, towerPlan } from '../runtime/tower-plan.mjs';
       import { PARK_EXHIBIT } from '../runtime/park-look.mjs';
+      import { HOUSE_EXAMPLE_BLOCK } from '../runtime/house-plan.mjs';
+      import { streetPlan } from '../runtime/street-look.mjs';
+      import { REFERENCE_MATERIALS } from '../runtime/lighting-bench.mjs';
       import { kitAnchors, paletteRows } from '../runtime/shop-look.mjs';
       import { kitLightmap, previewKitFiles, shopMaterials } from '../runtime/three-shop.mjs';
       import { createContactShadowMaterial } from '../runtime/contact-shadow.mjs';
@@ -336,6 +339,8 @@
 
       const $ = (id) => document.getElementById(id);
       const UP = new THREE.Vector3(0, 1, 0);
+      const HOUSE_GRAYBOX_NAME = 'Nhà ống hoàn chỉnh — khối xám #181';
+      const grayboxMaterial = new THREE.MeshStandardMaterial(REFERENCE_MATERIALS.probe_gray_a);
       const SETS = {
         'Ba toà nhà tầm trung': [
           ...MIDRISE_EXAMPLES.flatMap((recipe) =>
@@ -741,6 +746,10 @@
           ['player', [9.55, 0.15, 6.9], Math.PI],
         ],
       };
+      SETS[HOUSE_GRAYBOX_NAME] = [
+        ...streetPlan(HOUSE_EXAMPLE_BLOCK).map(({ part, position, yaw }) => [part, position, yaw]),
+        ['player', [-10, 0.15, 2.5], Math.PI],
+      ];
 
       const canvas = $('gl');
       let renderer;
@@ -1172,6 +1181,17 @@
           }
           clone.position.set(...position);
           clone.rotation.y = yaw;
+          if (
+            state.selection.kind === 'set' &&
+            state.selection.name === HOUSE_GRAYBOX_NAME &&
+            /^(shopfront|storey|roof|house_body|house_roof)_/.test(name)
+          )
+            clone.traverse((object) => {
+              if (object.isMesh) {
+                grayboxMaterial.wireframe = state.wire;
+                object.material = grayboxMaterial;
+              }
+            });
           stageGroup.add(clone);
         }
         describe(stageGroup);
@@ -1197,6 +1217,17 @@
       const query = new URLSearchParams(location.search);
 
       function frame(view, keepZoom = false) {
+        const houseGraybox =
+          state.selection.kind === 'set' && state.selection.name === HOUSE_GRAYBOX_NAME;
+        if (houseGraybox) {
+          actor.scene.position.set(
+            ...({
+              back: [-10, 0, -7.5],
+              side: [10.5, 0.15, -2],
+            }[view] ?? [-10, 0.15, 2.5]),
+          );
+          describe(stageGroup);
+        }
         const box = new THREE.Box3().setFromObject(stageGroup);
         const size = box.getSize(new THREE.Vector3());
         const centre = box.getCenter(new THREE.Vector3());
@@ -1212,6 +1243,8 @@
           iso: [0.8, 0.6, -1],
           low: [0.9, 0.25, -1],
         }[view] ?? [0.8, 0.6, -1];
+        if (state.selection.kind === 'set' && state.selection.name === HOUSE_GRAYBOX_NAME)
+          dir[2] *= -1;
         const offset = new THREE.Vector3(...dir).normalize().multiplyScalar(radius * 1.9);
         const shot =
           view === 'iso' && !focus && !query.has('zoom')
@@ -1223,6 +1256,10 @@
         } else {
           controls.target.copy(centre);
           camera.position.copy(centre).add(offset);
+        }
+        if (houseGraybox && view === 'low') {
+          camera.position.set(-12, 1.65, 9);
+          controls.target.set(-2, 3.8, 1.85);
         }
         camera.near = Math.max(0.05, radius * 0.005);
         camera.far = Math.max(60, radius * 8);
@@ -1331,6 +1368,7 @@
         state[name] = !state[name];
         button.setAttribute('aria-pressed', String(state[name]));
         if (name === 'wire') {
+          grayboxMaterial.wireframe = state.wire;
           eachMaterial((material) => {
             material.wireframe = state.wire;
           });
