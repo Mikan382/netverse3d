@@ -1,0 +1,28 @@
+TAP version 13
+# Subtest: mở Thành phố, giữ góc đã soi khi resize, reset, đổi camera và catalog; map lạ báo lỗi
+not ok 1 - mở Thành phố, giữ góc đã soi khi resize, reset, đổi camera và catalog; map lạ báo lỗi
+  ---
+  duration_ms: 22287.2477
+  location: '<WORKTREE>\\packages\\game-assets\\tools\\library-city-browser.test.mjs:97:1'
+  failureType: 'testCodeFailure'
+  error: 'Resize must preserve the inspected camera position'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    checkResize (file:///<WORKTREE>/packages/game-assets/tools/library-city-browser.test.mjs:75:10)
+    async TestContext.<anonymous> (file:///<WORKTREE>/packages/game-assets/tools/library-city-browser.test.mjs:182:7)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 22435.2518

@@ -1,0 +1,41 @@
+TAP version 13
+# Subtest: thông báo hiện lúc lớp nổi đang mở không giữ mất phím Escape
+ok 1 - thông báo hiện lúc lớp nổi đang mở không giữ mất phím Escape
+  ---
+  duration_ms: 10140.162
+  ...
+# Subtest: Escape trong thông báo đóng đúng thông báo đó, focus ở lại vùng thông báo
+ok 2 - Escape trong thông báo đóng đúng thông báo đó, focus ở lại vùng thông báo
+  ---
+  duration_ms: 2247.725
+  ...
+# Subtest: rê sang tooltip kế bên trong cùng nhóm thì hiện ngay, không chờ lại độ trễ
+ok 3 - rê sang tooltip kế bên trong cùng nhóm thì hiện ngay, không chờ lại độ trễ
+  ---
+  duration_ms: 8046.1809
+  ...
+# Subtest: findChrome ưu tiên CHROME_PATH khi được cấu hình
+ok 4 - findChrome ưu tiên CHROME_PATH khi được cấu hình
+  ---
+  duration_ms: 1.5415
+  ...
+# Subtest: findChrome trả null khi không ứng viên nào tồn tại
+ok 5 - findChrome trả null khi không ứng viên nào tồn tại
+  ---
+  duration_ms: 0.5096
+  ...
+# Subtest: screenshot giữ đúng viewport dù nội dung trang dài hơn khung hình
+ok 6 - screenshot giữ đúng viewport dù nội dung trang dài hơn khung hình
+  ---
+  duration_ms: 3113.6788
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 24237.7517
+

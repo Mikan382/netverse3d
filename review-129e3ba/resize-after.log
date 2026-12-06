@@ -1,0 +1,80 @@
+TAP version 13
+# Subtest: mở Thành phố, giữ góc đã soi khi resize, reset, đổi camera và catalog; map lạ báo lỗi
+ok 1 - mở Thành phố, giữ góc đã soi khi resize, reset, đổi camera và catalog; map lạ báo lỗi
+  ---
+  duration_ms: 30719.2255
+  ...
+# Subtest: thống kê phân biệt bộ, đếm placement lặp và nhân tam giác GLB thay vì số draw call
+ok 2 - thống kê phân biệt bộ, đếm placement lặp và nhân tam giác GLB thay vì số draw call
+  ---
+  duration_ms: 5.4453
+  ...
+# Subtest: liên kết giữ đúng mục và bộ khi cùng tên món xuất hiện ở hai bộ
+ok 3 - liên kết giữ đúng mục và bộ khi cùng tên món xuất hiện ở hai bộ
+  ---
+  duration_ms: 0.9236
+  ...
+# Subtest: địa chỉ giữ map lạ để báo lỗi rõ, không lặng lẽ đổi sang khu mẫu
+ok 4 - địa chỉ giữ map lạ để báo lỗi rõ, không lặng lẽ đổi sang khu mẫu
+  ---
+  duration_ms: 0.3198
+  ...
+# Subtest: đổi map hủy lần tải cũ, dọn handle muộn và không để kết quả cũ thay khu mới
+ok 5 - đổi map hủy lần tải cũ, dọn handle muộn và không để kết quả cũ thay khu mới
+  ---
+  duration_ms: 0.8634
+  ...
+# Subtest: rời viewer khi đang tải không công bố khu muộn; mở lại được sau khi đóng
+ok 6 - rời viewer khi đang tải không công bố khu muộn; mở lại được sau khi đóng
+  ---
+  duration_ms: 0.6031
+  ...
+# Subtest: lỗi Map not found dọn khu trước và không hiện cảnh một phần như thành công
+ok 7 - lỗi Map not found dọn khu trước và không hiện cảnh một phần như thành công
+  ---
+  duration_ms: 0.5116
+  ...
+# Subtest: lỗi Unregistered component dọn khu trước và không hiện cảnh một phần như thành công
+ok 8 - lỗi Unregistered component dọn khu trước và không hiện cảnh một phần như thành công
+  ---
+  duration_ms: 0.2582
+  ...
+# Subtest: lỗi Required model failed dọn khu trước và không hiện cảnh một phần như thành công
+ok 9 - lỗi Required model failed dọn khu trước và không hiện cảnh một phần như thành công
+  ---
+  duration_ms: 0.2302
+  ...
+# Subtest: loader thật báo lỗi map vắng, component chưa đăng ký và model bắt buộc hỏng
+ok 10 - loader thật báo lỗi map vắng, component chưa đăng ký và model bắt buộc hỏng
+  ---
+  duration_ms: 45.9616
+  ...
+# Subtest: pending hợp lệ đi qua builder và thống kê, không cộng vào phần đã dựng
+ok 11 - pending hợp lệ đi qua builder và thống kê, không cộng vào phần đã dựng
+  ---
+  duration_ms: 21.1448
+  ...
+# Subtest: đóng session không dọn nguồn mượn mà consumer khác vẫn dùng
+ok 12 - đóng session không dọn nguồn mượn mà consumer khác vẫn dùng
+  ---
+  duration_ms: 32.8453
+  ...
+# Subtest: loader dọn cả nguồn đến muộn khi đổi map trong lúc tải model
+ok 13 - loader dọn cả nguồn đến muộn khi đổi map trong lúc tải model
+  ---
+  duration_ms: 33.2098
+  ...
+# Subtest: lỗi thống kê sau khi dựng dọn handle và các nguồn do viewer sở hữu
+ok 14 - lỗi thống kê sau khi dựng dọn handle và các nguồn do viewer sở hữu
+  ---
+  duration_ms: 77.1131
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 30852.8767

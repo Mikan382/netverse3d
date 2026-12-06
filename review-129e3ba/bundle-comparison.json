@@ -1,0 +1,41 @@
+{
+  "base": {
+    "index.html": "c61bc9a28b45fc42eeae7f182d36f66f4505072848cc1fd9fa45a0af32189665",
+    "library.css": "43c2dea3d0b2f477d422a1c49ddbe7aee48409fdecd4d6f30f81fab3abda57f9",
+    "library.js": "4df8dde762b64adf8d3f0150aa45170ba23317c1911e1d6b33c758e6c7fab781",
+    "assets/be-vietnam-pro-latin-400-normal-GO7MVAWD.woff2": "03d1b589cff172e1a670b3573e731d3380bc326f80cf83b0d3504e3188e2e074",
+    "assets/be-vietnam-pro-latin-400-normal-RVJKSZUF.woff": "c0190200223755a3c52bb47b9cf6c3604f19288599cfbbe5026904d5d439f7d7",
+    "assets/be-vietnam-pro-latin-600-normal-3FZKMTWI.woff": "f900efb46ec81e9ff6017c6868f3f47cebde34ac87da16cc587da0e0b1f4c1d4",
+    "assets/be-vietnam-pro-latin-600-normal-BUKYBXKC.woff2": "9503dec2a7c532c8331e9600bcafea287a4fd208573b8668d85ab8d8de1863c7",
+    "assets/be-vietnam-pro-latin-700-normal-D4XLH5H5.woff2": "a193dd87699bd2e18ddf72dc271493ea82a23dad9f5c334d9f2a257b1e05fc30",
+    "assets/be-vietnam-pro-latin-700-normal-T76PCEOT.woff": "f44cc3417bd1fcbddaaec0c02d5383dfcf34a16ef1fc32f8cf179ea4a468861b",
+    "assets/be-vietnam-pro-vietnamese-400-normal-AYP4TBQP.woff2": "dc085e2fba3414e5c5bf1e6172f921a9f81c5859946a4ed3d63c1e470d96a9e2",
+    "assets/be-vietnam-pro-vietnamese-400-normal-XCSVBHAH.woff": "4d50c7991ca377aef28fb1fb24d4ce7ea64d69f6bd2661e7e74fb9d9fef11dc0",
+    "assets/be-vietnam-pro-vietnamese-600-normal-JNWISTGY.woff2": "97658c6f9a384f29a3005c3d96e2a0d1c810192cf68979071c290f5a377a9f99",
+    "assets/be-vietnam-pro-vietnamese-600-normal-WRJMS4YC.woff": "2d68010bd89add4c477e9c9c3ef29b78a68f76439309f4633c91a8674e9ba751",
+    "assets/be-vietnam-pro-vietnamese-700-normal-2FUHI57A.woff2": "4f58af2d1c3e28a9ba14c51c82db2751d78344b75bdcb34de24a1031ebe59da6",
+    "assets/be-vietnam-pro-vietnamese-700-normal-6TZDSQEZ.woff": "4fa311d11645e588ac98d0e665920fd55eb0eb624c600d9e5dd007f4b9d5159c",
+    "assets/shop-5FP3UCBG.jpg": "e7a1db76ad81160e74f3929b6d291beeb0c642f33c28bc20228efadd6fac9455",
+    "fonts/LICENSE": "0bd4db1cda123af9d91794b0f98324b7d7d81aef0fcaf78c433160153f2c6f25"
+  },
+  "head": {
+    "index.html": "c61bc9a28b45fc42eeae7f182d36f66f4505072848cc1fd9fa45a0af32189665",
+    "library.css": "43c2dea3d0b2f477d422a1c49ddbe7aee48409fdecd4d6f30f81fab3abda57f9",
+    "library.js": "4df8dde762b64adf8d3f0150aa45170ba23317c1911e1d6b33c758e6c7fab781",
+    "assets/be-vietnam-pro-latin-400-normal-GO7MVAWD.woff2": "03d1b589cff172e1a670b3573e731d3380bc326f80cf83b0d3504e3188e2e074",
+    "assets/be-vietnam-pro-latin-400-normal-RVJKSZUF.woff": "c0190200223755a3c52bb47b9cf6c3604f19288599cfbbe5026904d5d439f7d7",
+    "assets/be-vietnam-pro-latin-600-normal-3FZKMTWI.woff": "f900efb46ec81e9ff6017c6868f3f47cebde34ac87da16cc587da0e0b1f4c1d4",
+    "assets/be-vietnam-pro-latin-600-normal-BUKYBXKC.woff2": "9503dec2a7c532c8331e9600bcafea287a4fd208573b8668d85ab8d8de1863c7",
+    "assets/be-vietnam-pro-latin-700-normal-D4XLH5H5.woff2": "a193dd87699bd2e18ddf72dc271493ea82a23dad9f5c334d9f2a257b1e05fc30",
+    "assets/be-vietnam-pro-latin-700-normal-T76PCEOT.woff": "f44cc3417bd1fcbddaaec0c02d5383dfcf34a16ef1fc32f8cf179ea4a468861b",
+    "assets/be-vietnam-pro-vietnamese-400-normal-AYP4TBQP.woff2": "dc085e2fba3414e5c5bf1e6172f921a9f81c5859946a4ed3d63c1e470d96a9e2",
+    "assets/be-vietnam-pro-vietnamese-400-normal-XCSVBHAH.woff": "4d50c7991ca377aef28fb1fb24d4ce7ea64d69f6bd2661e7e74fb9d9fef11dc0",
+    "assets/be-vietnam-pro-vietnamese-600-normal-JNWISTGY.woff2": "97658c6f9a384f29a3005c3d96e2a0d1c810192cf68979071c290f5a377a9f99",
+    "assets/be-vietnam-pro-vietnamese-600-normal-WRJMS4YC.woff": "2d68010bd89add4c477e9c9c3ef29b78a68f76439309f4633c91a8674e9ba751",
+    "assets/be-vietnam-pro-vietnamese-700-normal-2FUHI57A.woff2": "4f58af2d1c3e28a9ba14c51c82db2751d78344b75bdcb34de24a1031ebe59da6",
+    "assets/be-vietnam-pro-vietnamese-700-normal-6TZDSQEZ.woff": "4fa311d11645e588ac98d0e665920fd55eb0eb624c600d9e5dd007f4b9d5159c",
+    "assets/shop-5FP3UCBG.jpg": "e7a1db76ad81160e74f3929b6d291beeb0c642f33c28bc20228efadd6fac9455",
+    "fonts/LICENSE": "0bd4db1cda123af9d91794b0f98324b7d7d81aef0fcaf78c433160153f2c6f25"
+  },
+  "identical": true
+}

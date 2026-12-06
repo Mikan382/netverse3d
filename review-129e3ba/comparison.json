@@ -1,0 +1,110 @@
+[
+  {
+    "round": 1,
+    "ref": "base",
+    "sha": "4b6d0ff28feca404a3df143515cc1eeb1786a2d6",
+    "node": "v22.14.0",
+    "command": "node --test --test-concurrency=1 scripts/browser/cdp.test.mjs packages/ui/test/browser/notices.test.mjs packages/ui/test/browser/tooltip.test.mjs",
+    "exit": 0,
+    "signal": null,
+    "seconds": 21.176,
+    "log": "compare-1-base.log",
+    "failures": [
+      "# tests 6",
+      "# pass 6",
+      "# fail 0",
+      "# skipped 0"
+    ]
+  },
+  {
+    "round": 1,
+    "ref": "head",
+    "sha": "aa891afe26ec7a45cc79b8c8b68cec165fdd06e3",
+    "node": "v22.14.0",
+    "command": "node --test --test-concurrency=1 scripts/browser/cdp.test.mjs packages/ui/test/browser/notices.test.mjs packages/ui/test/browser/tooltip.test.mjs",
+    "exit": 1,
+    "signal": null,
+    "seconds": 16.201,
+    "log": "compare-1-head.log",
+    "failures": [
+      "not ok 3 - rê sang tooltip kế bên trong cùng nhóm thì hiện ngay, không chờ lại độ trễ",
+      "  error: \"EBUSY: resource busy or locked, open '<TEMP>\\\\netverse-cdp-udd1jD\\\\DevToolsActivePort'\"",
+      "# tests 6",
+      "# pass 5",
+      "# fail 1",
+      "# skipped 0"
+    ]
+  },
+  {
+    "round": 2,
+    "ref": "head",
+    "sha": "aa891afe26ec7a45cc79b8c8b68cec165fdd06e3",
+    "node": "v22.14.0",
+    "command": "node --test --test-concurrency=1 scripts/browser/cdp.test.mjs packages/ui/test/browser/notices.test.mjs packages/ui/test/browser/tooltip.test.mjs",
+    "exit": 1,
+    "signal": null,
+    "seconds": 26.895,
+    "log": "compare-2-head.log",
+    "failures": [
+      "not ok 3 - rê sang tooltip kế bên trong cùng nhóm thì hiện ngay, không chờ lại độ trễ",
+      "  error: 'tooltip Túi đồ không mở'",
+      "# tests 6",
+      "# pass 5",
+      "# fail 1",
+      "# skipped 0"
+    ]
+  },
+  {
+    "round": 2,
+    "ref": "base",
+    "sha": "4b6d0ff28feca404a3df143515cc1eeb1786a2d6",
+    "node": "v22.14.0",
+    "command": "node --test --test-concurrency=1 scripts/browser/cdp.test.mjs packages/ui/test/browser/notices.test.mjs packages/ui/test/browser/tooltip.test.mjs",
+    "exit": 0,
+    "signal": null,
+    "seconds": 23.908,
+    "log": "compare-2-base.log",
+    "failures": [
+      "# tests 6",
+      "# pass 6",
+      "# fail 0",
+      "# skipped 0"
+    ]
+  },
+  {
+    "round": 3,
+    "ref": "base",
+    "sha": "4b6d0ff28feca404a3df143515cc1eeb1786a2d6",
+    "node": "v22.14.0",
+    "command": "node --test --test-concurrency=1 scripts/browser/cdp.test.mjs packages/ui/test/browser/notices.test.mjs packages/ui/test/browser/tooltip.test.mjs",
+    "exit": 0,
+    "signal": null,
+    "seconds": 24.339,
+    "log": "compare-3-base.log",
+    "failures": [
+      "# tests 6",
+      "# pass 6",
+      "# fail 0",
+      "# skipped 0"
+    ]
+  },
+  {
+    "round": 3,
+    "ref": "head",
+    "sha": "aa891afe26ec7a45cc79b8c8b68cec165fdd06e3",
+    "node": "v22.14.0",
+    "command": "node --test --test-concurrency=1 scripts/browser/cdp.test.mjs packages/ui/test/browser/notices.test.mjs packages/ui/test/browser/tooltip.test.mjs",
+    "exit": 1,
+    "signal": null,
+    "seconds": 20.469,
+    "log": "compare-3-head.log",
+    "failures": [
+      "not ok 3 - rê sang tooltip kế bên trong cùng nhóm thì hiện ngay, không chờ lại độ trễ",
+      "  error: |-",
+      "# tests 6",
+      "# pass 5",
+      "# fail 1",
+      "# skipped 0"
+    ]
+  }
+]

@@ -1,0 +1,59 @@
+TAP version 13
+# Subtest: thông báo hiện lúc lớp nổi đang mở không giữ mất phím Escape
+ok 1 - thông báo hiện lúc lớp nổi đang mở không giữ mất phím Escape
+  ---
+  duration_ms: 5706.3405
+  ...
+# Subtest: Escape trong thông báo đóng đúng thông báo đó, focus ở lại vùng thông báo
+ok 2 - Escape trong thông báo đóng đúng thông báo đó, focus ở lại vùng thông báo
+  ---
+  duration_ms: 2620.7358
+  ...
+# Subtest: rê sang tooltip kế bên trong cùng nhóm thì hiện ngay, không chờ lại độ trễ
+not ok 3 - rê sang tooltip kế bên trong cùng nhóm thì hiện ngay, không chờ lại độ trễ
+  ---
+  duration_ms: 8127.3178
+  location: '<HEAD>\\packages\\ui\\test\\browser\\tooltip.test.mjs:35:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'delayed-open'
+    - 'instant-open'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'instant-open'
+  actual: 'delayed-open'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///<HEAD>/packages/ui/test/browser/tooltip.test.mjs:54:14)
+    async Test.run (node:internal/test_runner/test:980:9)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: findChrome ưu tiên CHROME_PATH khi được cấu hình
+ok 4 - findChrome ưu tiên CHROME_PATH khi được cấu hình
+  ---
+  duration_ms: 1.3032
+  ...
+# Subtest: findChrome trả null khi không ứng viên nào tồn tại
+ok 5 - findChrome trả null khi không ứng viên nào tồn tại
+  ---
+  duration_ms: 0.2063
+  ...
+# Subtest: screenshot giữ đúng viewport dù nội dung trang dài hơn khung hình
+ok 6 - screenshot giữ đúng viewport dù nội dung trang dài hơn khung hình
+  ---
+  duration_ms: 3149.2147
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 5
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 20372.9442
+
