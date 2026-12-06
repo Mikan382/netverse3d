@@ -1,0 +1,229 @@
+{
+  "top": {
+    "metrics": {
+      "calls": 48,
+      "triangles": 119382,
+      "view": "top",
+      "camera": [
+        58.128000000000014,
+        141.0499997600913,
+        65.63200000000003
+      ],
+      "active": true
+    },
+    "placements": "299",
+    "triangles": "119.382",
+    "rows": [
+      {
+        "kit": "street-parts.glb",
+        "part": "road_c",
+        "values": "road_c\nMặt hẻm\n\tPhố\t6\t388\t2.328",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=road_c"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "road_a",
+        "values": "road_a\nMặt hẻm\n\tPhố\t22\t416\t9.152",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=road_a"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "road_b",
+        "values": "road_b\nMặt hẻm\n\tPhố\t5\t414\t2.070",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=road_b"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "sidewalk_a",
+        "values": "sidewalk_a\nVỉa hè\n\tPhố\t20\t100\t2.000",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=sidewalk_a"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "shopfront_a",
+        "values": "shopfront_a\nTầng trệt\n\tPhố\t10\t378\t3.780",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=shopfront_a"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "storey_a",
+        "values": "storey_a\nTầng lầu\n\tPhố\t10\t744\t7.440",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=storey_a"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "storey_b",
+        "values": "storey_b\nTầng lầu\n\tPhố\t10\t588\t5.880",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=storey_b"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "roof_a",
+        "values": "roof_a\nMái\n\tPhố\t10\t456\t4.560",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=roof_a"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "pole_a",
+        "values": "pole_a\nCột điện\n\tPhố\t15\t488\t7.320",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=pole_a"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "lamp_a",
+        "values": "lamp_a\nĐèn đường\n\tPhố\t5\t250\t1.250",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=lamp_a"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "board_a",
+        "values": "board_a\nBiển chữ A\n\tPhố\t5\t72\t360",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=board_a"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "planter_a",
+        "values": "planter_a\nChậu cây\n\tPhố\t5\t1.148\t5.740",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=planter_a"
+      },
+      {
+        "kit": "alley-parts.glb",
+        "part": "crate_a",
+        "values": "crate_a\nChồng két nước\n\tĐồ hẻm\t5\t492\t2.460",
+        "href": "catalog.html?section=street&kit=alley-parts.glb&q=crate_a"
+      },
+      {
+        "kit": "alley-parts.glb",
+        "part": "notice_a",
+        "values": "notice_a\nBảng cho thuê\n\tĐồ hẻm\t6\t442\t2.652",
+        "href": "catalog.html?section=street&kit=alley-parts.glb&q=notice_a"
+      },
+      {
+        "kit": "street-parts.glb",
+        "part": "wires_a",
+        "values": "wires_a\nDây điện\n\tPhố\t10\t304\t3.040",
+        "href": "catalog.html?section=street&kit=street-parts.glb&q=wires_a"
+      },
+      {
+        "kit": "road-parts.glb",
+        "part": "lane_a",
+        "values": "lane_a\nLàn đường lớn\n\tĐường lớn\t108\t232\t25.056",
+        "href": "catalog.html?section=street&kit=road-parts.glb&q=lane_a"
+      },
+      {
+        "kit": "park-parts.glb",
+        "part": "park_tile_a",
+        "values": "park_tile_a\nÔ cỏ, gạch và bó viền\n\tCông viên và quảng trường\t16\t210\t3.360",
+        "href": "catalog.html?section=street&kit=park-parts.glb&q=park_tile_a"
+      },
+      {
+        "kit": "park-parts.glb",
+        "part": "park_tree_a",
+        "values": "park_tree_a\nCây công viên\n\tCông viên và quảng trường\t1\t2.226\t2.226",
+        "href": "catalog.html?section=street&kit=park-parts.glb&q=park_tree_a"
+      },
+      {
+        "kit": "park-parts.glb",
+        "part": "park_seat_a",
+        "values": "park_seat_a\nGhế đá\n\tCông viên và quảng trường\t1\t1.540\t1.540",
+        "href": "catalog.html?section=street&kit=park-parts.glb&q=park_seat_a"
+      },
+      {
+        "kit": "park-parts.glb",
+        "part": "park_lamp_a",
+        "values": "park_lamp_a\nĐèn công viên thấp\n\tCông viên và quảng trường\t1\t928\t928",
+        "href": "catalog.html?section=street&kit=park-parts.glb&q=park_lamp_a"
+      },
+      {
+        "kit": "tower-parts.glb",
+        "part": "tower_podium_corner_a",
+        "values": "tower_podium_corner_a\nGóc khối đế\n\tModule toà nhà\t1\t142\t142",
+        "href": "catalog.html?section=street&kit=tower-parts.glb&q=tower_podium_corner_a"
+      },
+      {
+        "kit": "tower-parts.glb",
+        "part": "tower_shop_a",
+        "values": "tower_shop_a\nCửa hàng khối đế\n\tModule toà nhà\t2\t132\t264",
+        "href": "catalog.html?section=street&kit=tower-parts.glb&q=tower_shop_a"
+      },
+      {
+        "kit": "tower-parts.glb",
+        "part": "tower_lobby_a",
+        "values": "tower_lobby_a\nSảnh khối đế\n\tModule toà nhà\t1\t132\t132",
+        "href": "catalog.html?section=street&kit=tower-parts.glb&q=tower_lobby_a"
+      },
+      {
+        "kit": "alley-parts.glb",
+        "part": "plot_a",
+        "values": "plot_a\nNền lô trống\n\tĐồ hẻm\t1\t364\t364",
+        "href": "catalog.html?section=street&kit=alley-parts.glb&q=plot_a"
+      },
+      {
+        "kit": "alley-parts.glb",
+        "part": "fence_a",
+        "values": "fence_a\nHàng rào lô đất\n\tĐồ hẻm\t1\t464\t464",
+        "href": "catalog.html?section=street&kit=alley-parts.glb&q=fence_a"
+      },
+      {
+        "kit": "alley-parts.glb",
+        "part": "tree_a",
+        "values": "tree_a\nCây đường phố\n\tĐồ hẻm\t8\t2.226\t17.808",
+        "href": "catalog.html?section=street&kit=alley-parts.glb&q=tree_a"
+      },
+      {
+        "kit": "alley-parts.glb",
+        "part": "pit_a",
+        "values": "pit_a\nBồn gốc cây\n\tĐồ hẻm\t8\t284\t2.272",
+        "href": "catalog.html?section=street&kit=alley-parts.glb&q=pit_a"
+      },
+      {
+        "kit": "traffic-parts.glb",
+        "part": "streetlight_a",
+        "values": "streetlight_a\nĐèn đường lớn\n\tGiao thông\t2\t474\t948",
+        "href": "catalog.html?section=street&kit=traffic-parts.glb&q=streetlight_a"
+      },
+      {
+        "kit": "furniture-parts.glb",
+        "part": "shelter_a",
+        "values": "shelter_a\nTrạm chờ xe buýt\n\tTiện ích phố\t1\t1.496\t1.496",
+        "href": "catalog.html?section=street&kit=furniture-parts.glb&q=shelter_a"
+      },
+      {
+        "kit": "furniture-parts.glb",
+        "part": "bench_a",
+        "values": "bench_a\nGhế dài vỉa hè\n\tTiện ích phố\t1\t1.044\t1.044",
+        "href": "catalog.html?section=street&kit=furniture-parts.glb&q=bench_a"
+      },
+      {
+        "kit": "furniture-parts.glb",
+        "part": "hydrant_a",
+        "values": "hydrant_a\nTrụ cứu hoả\n\tTiện ích phố\t1\t762\t762",
+        "href": "catalog.html?section=street&kit=furniture-parts.glb&q=hydrant_a"
+      },
+      {
+        "kit": "furniture-parts.glb",
+        "part": "bollard_a",
+        "values": "bollard_a\nCột chắn xe\n\tTiện ích phố\t1\t544\t544",
+        "href": "catalog.html?section=street&kit=furniture-parts.glb&q=bollard_a"
+      }
+    ]
+  },
+  "walk": {
+    "calls": 48,
+    "triangles": 119382,
+    "view": "walk",
+    "camera": [
+      4.3464000005722045,
+      1.65,
+      8
+    ],
+    "active": true
+  },
+  "locked": true,
+  "catalog": {
+    "kit": "street-parts.glb",
+    "part": "road_c"
+  },
+  "visible": "road_c",
+  "errors": []
+}
