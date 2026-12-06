@@ -1,0 +1,56 @@
+Source commit: 129e3ba34318bcc8abfa5a41511dea36a27973fb
+Command: pnpm verify --concurrency=1
+Node: v22.14.0; TEMP/TMP: task-owned long Windows path
+Exit: 0
+
+$ pnpm verify:repo && turbo run lint test build "--concurrency=1"
+# tests 492
+# pass 492
+# fail 0
+# skipped 0
+# tests 5
+# pass 5
+# fail 0
+# skipped 0
+@netverse/ui:test: # tests 46
+@netverse/ui:test: # pass 46
+@netverse/ui:test: # fail 0
+@netverse/ui:test: # skipped 0
+@netverse/ui:test: # tests 8
+@netverse/ui:test: # pass 8
+@netverse/ui:test: # fail 0
+@netverse/ui:test: # skipped 0
+@netverse/contracts:test: # tests 52
+@netverse/contracts:test: # pass 52
+@netverse/contracts:test: # fail 0
+@netverse/contracts:test: # skipped 0
+@netverse/nest-kit:test: Test Suites: 16 passed, 16 total
+@netverse/nest-kit:test: Tests:       109 passed, 109 total
+@netverse/game-shared:test: # tests 112
+@netverse/game-shared:test: # pass 112
+@netverse/game-shared:test: # fail 0
+@netverse/game-shared:test: # skipped 0
+@netverse/game-assets:test: ok 576 - trên CI tệp gốc và tệp xuất phải được lưu bằng Git LFS # SKIP
+@netverse/game-assets:test: # tests 599
+@netverse/game-assets:test: # pass 598
+@netverse/game-assets:test: # fail 0
+@netverse/game-assets:test: # skipped 1
+@netverse/payment:test: Test Suites: 6 skipped, 36 passed, 36 of 42 total
+@netverse/payment:test: Tests:       66 skipped, 309 passed, 375 total
+@netverse/identity:test: Test Suites: 9 passed, 9 total
+@netverse/identity:test: Tests:       66 passed, 66 total
+@netverse/media:test: Test Suites: 6 passed, 6 total
+@netverse/media:test: Tests:       58 passed, 58 total
+@netverse/notification:test: Test Suites: 15 passed, 15 total
+@netverse/notification:test: Tests:       164 passed, 164 total
+@netverse/web-3d:test: ok 247 - bóng tiếp đất vẫn bật tắt khi nhân vật đã ngồi # SKIP cần bản build development với room giả
+@netverse/web-3d:test: ok 248 - nút tài khoản không bị desktop máy che # SKIP cần bản build development với room giả
+@netverse/web-3d:test: ok 249 - thuê miễn phí cần xác nhận, đồng hồ chạy và kết thúc trả máy # SKIP cần bản build development với room giả
+@netverse/web-3d:test: ok 250 - hết giờ theo đồng hồ phòng thì máy trống, actor đứng dậy và báo kết thúc # SKIP cần bản build room giả để thử hết phiên
+@netverse/web-3d:test: # tests 266
+@netverse/web-3d:test: # pass 262
+@netverse/web-3d:test: # fail 0
+@netverse/web-3d:test: # skipped 4
+ Tasks:    26 successful, 26 total
+Cached:    12 cached, 26 total
+  Time:    9m49.126s 

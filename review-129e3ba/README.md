@@ -47,6 +47,12 @@ Chủ dự án chọn xử lý Windows riêng. Xem `windows-followup-proposal.md
 
 [CI trên commit 129e3ba](https://github.com/netverse3d/netverse3d/actions/runs/47633164348) thành công; PR có 8/8 nhóm check xanh. Đây là kết quả độc lập với local.
 
-Lượt `pnpm verify` đầu sau sửa ghi nhận test thời gian trong `runtime/traffic.test.mjs` mất 259,32 ms và không có kết quả kết thúc đầy đủ khi phiên lệnh bị gián đoạn. Lượt đang chạy lại dùng `pnpm verify --concurrency=1`, giữ nguyên mọi test/timeout, Node v22.14.0 và TEMP/TMP dài. Kết quả cuối sẽ được bổ sung, chưa đánh dấu AC-7 đạt.
+Lượt `pnpm verify` đầu sau sửa ghi nhận test thời gian trong `runtime/traffic.test.mjs` mất 259,32 ms và không có kết quả kết thúc đầy đủ khi phiên lệnh bị gián đoạn.
+
+**Lượt đầy đủ cuối đã qua:** `pnpm verify --concurrency=1`, exit 0, 26/26 tác vụ thành công, 12 dùng cache; giữ nguyên mọi test/timeout, Node v22.14.0 và TEMP/TMP dài. Thời gian Turbo 9 phút 49 giây. Không sửa helper/test ngoài phạm vi để cho qua.
+
+Phần bỏ qua: 66 integration test payment cần cấu hình DB test, 4 smoke web-3D cần bản development/room giả, 1 ca game-assets chỉ kiểm theo dõi LFS trên CI. Tổng 71 ca bỏ qua theo điều kiện hiện có. Không kết luận các phần này đã được chạy/đạt. Xem `verify-summary.log`.
+
+AC-7 đạt cho lượt đầy đủ cuối với điều kiện chạy nêu trên; các lỗi và giới hạn kết luận của những lượt trước vẫn được giữ trong báo cáo. Một lượt verify qua không xác định hoặc giải quyết nguyên nhân gốc của EBUSY/tooltip.
 
 Không bật tự merge; không dismiss review CHANGES_REQUESTED.
