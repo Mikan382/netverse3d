@@ -5,6 +5,10 @@
   "license": "UNLICENSED",
   "type": "module",
   "exports": {
+    "./core-duel": {
+      "types": "./dist/core-duel.d.ts",
+      "default": "./dist/core-duel.js"
+    },
     "./movement": {
       "types": "./dist/movement.d.ts",
       "default": "./dist/movement.js"
@@ -33,7 +37,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "tsc -p tsconfig.json",
-    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"src/**/*.test.ts\""
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"src/**/*.test.ts\" \"test/unit/**/*.test.ts\""
   },
   "devDependencies": {
     "@netverse/contracts": "workspace:*",
