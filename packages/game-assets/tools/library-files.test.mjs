@@ -166,3 +166,53 @@ test('phục vụ và sao chép bản đồ thành phố', () => {
   assert.deepEqual(copyLibrary(root, target), []);
   assert.equal(readFileSync(join(target, 'city-maps/khu-mau.json'), 'utf8'), '{"id":"khu-mau"}');
 });
+
+function withScenes(root) {
+  const scenes = ['showcase-hem-mau', 'showcase-tim-neon'].map((id) => ({
+    id,
+    file: `${id}.glb`,
+    files: { base: `${id}-base.jpg`, spill: `${id}-spill.jpg` },
+  }));
+  writeFileSync(join(root, 'assets.config.json'), JSON.stringify({ ...CONFIG, scenes }));
+  for (const scene of scenes) {
+    writeFileSync(join(root, 'exported', scene.file), REAL_MODEL);
+    for (const file of Object.values(scene.files))
+      writeFileSync(join(root, 'exported', file), file);
+  }
+  return scenes;
+}
+
+test('xuất đủ ảnh hai cảnh đã khai, không chép GLB hoặc ảnh ngoài hợp đồng', () => {
+  const root = makeRoot();
+  const scenes = withScenes(root);
+  writeFileSync(join(root, 'exported/unused.glb'), REAL_MODEL);
+  writeFileSync(join(root, 'exported/unused.jpg'), 'unused');
+  const target = join(root, 'out');
+  assert.deepEqual(copyLibrary(root, target), []);
+  for (const scene of scenes) {
+    assert.equal(readFileSync(join(target, 'exported', scene.file), 'utf8'), REAL_MODEL);
+    for (const file of Object.values(scene.files)) {
+      assert.equal(readFileSync(join(target, 'exported', file), 'utf8'), file);
+    }
+  }
+  assert.equal(existsSync(join(target, 'exported/unused.glb')), false);
+  assert.equal(existsSync(join(target, 'exported/unused.jpg')), false);
+});
+
+test('ảnh cảnh đã khai bị thiếu thì dừng trước khi tạo bản xuất bản', () => {
+  const root = makeRoot();
+  const [scene] = withScenes(root);
+  rmSync(join(root, 'exported', scene.files.spill));
+  const target = join(root, 'out');
+  assert.deepEqual(copyLibrary(root, target), [`exported/${scene.files.spill}`]);
+  assert.equal(existsSync(target), false);
+});
+
+test('ảnh cảnh còn là con trỏ LFS thì từ chối xuất bản', () => {
+  const root = makeRoot();
+  const [scene] = withScenes(root);
+  writeFileSync(join(root, 'exported', scene.files.base), POINTER);
+  const target = join(root, 'out');
+  assert.deepEqual(copyLibrary(root, target), [`exported/${scene.files.base}`]);
+  assert.equal(existsSync(target), false);
+});

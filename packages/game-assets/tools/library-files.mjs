@@ -1,6 +1,6 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
-import { hasGlbHeader, loadConfig, outputFiles } from './lib.mjs';
+import { hasGlbHeader, isLfsPointer, loadConfig, outputFiles } from './lib.mjs';
 import { PILOT_MODELS } from '../runtime/model-source.mjs';
 
 const SERVED_FOLDERS = new Set([
@@ -66,7 +66,9 @@ function requiredModels(root) {
 export function findUnusableModels(root) {
   return requiredModels(root).filter((file) => {
     const path = join(root, file);
-    return !existsSync(path) || (file.endsWith('.glb') && !hasGlbHeader(readFileSync(path)));
+    if (!existsSync(path)) return true;
+    const content = readFileSync(path);
+    return file.endsWith('.glb') ? !hasGlbHeader(content) : isLfsPointer(content);
   });
 }
 
@@ -75,8 +77,8 @@ export function copyLibrary(root, target) {
   if (unusable.length > 0) return unusable;
   mkdirSync(join(target, 'exported'), { recursive: true });
   cpSync(join(root, 'library'), join(target, 'library'), { recursive: true });
-  for (const file of listModels(root, 'exported')) {
-    copyFileSync(join(root, file), join(target, file));
+  for (const file of new Set(outputFiles(loadConfig(root)))) {
+    copyFileSync(join(root, 'exported', file), join(target, 'exported', file));
   }
   cpSync(join(root, RUNTIME_FOLDER), join(target, RUNTIME_FOLDER), {
     recursive: true,
