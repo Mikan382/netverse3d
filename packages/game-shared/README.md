@@ -6,6 +6,36 @@ Package dùng chung: luật chơi chạy giống nhau ở client và game server
 - Milestone: M2
 - Trạng thái: có di chuyển và va chạm, hộp va chạm lấy từ mô hình, nhịp mô phỏng cố định, giao diện kết nối phòng
 
+## Đấu lõi
+
+`@netverse/game-shared/core-duel` là nguồn luật v0 dùng chung cho giao diện và huấn luyện theo [ADR-0054](../../docs/decisions/ADR-0054-game-rules-in-typescript.md), [luật đã duyệt](../../docs/wiki/product/first-game-rules.md) và #92. Không có DOM, Three.js, mạng hoặc dependency mới.
+
+```ts
+import {
+  applyMove,
+  chooseBotMove,
+  createDuel,
+  getResult,
+  legalMoves,
+} from '@netverse/game-shared/core-duel';
+
+let state = createDuel(12);
+const available = legalMoves(state);
+const action = chooseBotMove(state);
+if (action) state = applyMove(state, action);
+const result = getResult(state);
+```
+
+- `createDuel(seed)` nhận số nguyên an toàn; seed chẵn cho A đi trước, seed lẻ cho B đi trước, kể cả số âm. Ngoài lựa chọn này không có ngẫu nhiên. `CORE_DUEL_RULES` công khai số ô, máu, tầm, sát thương và giới hạn lượt lấy nguyên từ luật v0.
+- `DuelState` có `seed`, `turn`, số lượt đã dùng `turns.A/B`, hai `cores` và danh sách `pieces`. Toạ độ `{ x, y }` bắt đầu từ 0: `a1 = { x: 0, y: 0 }`, `d7 = { x: 3, y: 6 }`. ID `A-0`…`A-4` và `B-0`…`B-4` giữ thứ tự cận trái, cận phải, cơ động, xa trái, xa phải; thứ tự trái/phải theo cột bàn như bảng vị trí đầu.
+- `DuelMove` là `{ type: 'pass' }` hoặc `{ type: 'unit', pieceId, to, attack? }`. `to` là ô cuối của một đường vuông góc còn trống trong tầm đi; không cần truyền lại đường. `attack` là ô quân/lõi địch sau khi đã đi. Có thể đứng yên để đánh hoặc không đánh, đi mà không đánh, hoặc nghỉ.
+- `legalMoves(state)` chỉ sinh nước đúng luật, kể cả nghỉ, không trả nước nào khi ván đã kết thúc. Đường bắn tầm xa được xét trên bàn sau di chuyển: ô xuất phát vừa giải phóng không chặn đạn. Danh sách được xếp ổn định theo thứ tự quân, cột/hàng ô đích rồi cột/hàng mục tiêu.
+- `applyMove` trả trạng thái mới, không sửa đầu vào; nước sai ném `RangeError`. Mỗi nước hợp lệ tiêu thụ một lượt của bên đang đi. Quân hết máu bị gỡ; lõi về không dừng ở không. `getResult` trả `null` khi còn chơi, hoặc `{ winner: 'A' | 'B' | null, reason }`, `winner: null` là hoà sau giới hạn lượt. Ưu tiên kết thúc ngay vì lõi/hết quân trước so điểm sau 40 lượt mỗi bên.
+- `chooseBotMove` xét đánh lõi → hạ quân → đánh quân ít máu → ô gần lõi nhất theo Manhattan → nghỉ; phá thế ngang theo luật. Nước đứng yên không đánh cũng là nước hợp lệ trong nhóm so khoảng cách; bot không có thêm tiêu chí chiến thuật ngoài luật v0. Hết ván trả `null`.
+- Trạng thái/nước đi qua JSON vẫn phát lại được. Giao diện và cầu Python dùng nguyên module này; không chép thuật toán. Dữ liệu trạng thái truyền vào phải là trạng thái hợp lệ từ bộ luật hoặc bản JSON của nó; API không phải bộ kiểm quyền của room server.
+
+Các ca kiểm AC-1–AC-6 nằm ở `test/unit/core-duel.test.ts`: trạng thái đóng băng, phát lại qua JSON và 100 seed bot đấu bot, mỗi ván không quá 80 nước. AC-7 đối chiếu import/dependency và chạy kiểm ranh giới package.
+
 ## Di chuyển và va chạm
 
 `@netverse/game-shared/movement` có hàm `stepPlayer(player, intent, obstacles, seconds)`:
