@@ -308,6 +308,8 @@
       import * as THREE from 'three';
       import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+      import { buildTower, disposeTower } from '../runtime/tower-assembly.mjs';
       import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
       import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
       import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -328,6 +330,7 @@
       import { TOWER_EXAMPLES, MIDRISE_EXAMPLES, towerPlan } from '../runtime/tower-plan.mjs';
       import { PARK_EXHIBIT } from '../runtime/park-look.mjs';
       import { kitAnchors, paletteRows } from '../runtime/shop-look.mjs';
+      import { kitFacadeTexture } from '../runtime/facade-look.mjs';
       import { kitLightmap, previewKitFiles, shopMaterials } from '../runtime/three-shop.mjs';
       import { createContactShadowMaterial } from '../runtime/contact-shadow.mjs';
       import { legendTextures } from '../runtime/keyboard-legends.mjs';
@@ -337,6 +340,24 @@
       const $ = (id) => document.getElementById(id);
       const UP = new THREE.Vector3(0, 1, 0);
       const SETS = {
+        'Ba kiểu mặt tiền': [
+          ['tower_facade_a', [-6, 0, 0], 0],
+          ['tower_facade_b', [0, 0, 0], 0],
+          ['tower_facade_c', [6, 0, 0], 0],
+          ['player', [-2.4, 0, -1.2], 0],
+        ],
+        'Mặt tiền kính': [
+          ['tower_facade_a', [0, 0, 0], 0],
+          ['player', [3, 0, -1], 0],
+        ],
+        'Mặt tiền cửa sổ lõm': [
+          ['tower_facade_b', [0, 0, 0], 0],
+          ['player', [3, 0, -1], 0],
+        ],
+        'Mặt tiền lam dọc': [
+          ['tower_facade_c', [0, 0, 0], 0],
+          ['player', [3, 0, -1], 0],
+        ],
         'Ba toà nhà tầm trung': [
           ...MIDRISE_EXAMPLES.flatMap((recipe) =>
             towerPlan(recipe).map((placement) => [...placement, recipe.palette]),
@@ -573,11 +594,21 @@
           ['player', [0.5, 0.15, 0], 0],
         ],
         'Hai tháp điểm nhấn': [
-          ['crescent_podium_a', [-34, 0, 0], 0],
-          ['crescent_shaft_a', [-34, 4.45, 0], 0],
-          ['bundled_podium_a', [34, 0, 0], 0],
-          ['bundled_shaft_a', [34, 4.45, 0], 0],
-          ['player', [-34, 0.36, 18], Math.PI],
+          ['crescent_podium_a', [-60, 0, 0], 0],
+          ['crescent_shaft_a', [-60, 4.45, 0], 0],
+          ['bundled_podium_a', [60, 0, 0], 0],
+          ['bundled_shaft_a', [60, 4.45, 0], 0],
+          ['player', [-60, 0.36, 37], Math.PI],
+        ],
+        'Tháp Vành Mây': [
+          ['crescent_podium_a', [0, 0, 0], 0],
+          ['crescent_shaft_a', [0, 4.45, 0], 0],
+          ['player', [2, 0.36, 37], Math.PI],
+        ],
+        'Tháp Nhịp Trời': [
+          ['bundled_podium_a', [0, 0, 0], 0],
+          ['bundled_shaft_a', [0, 4.45, 0], 0],
+          ['player', [2, 0.36, 45], Math.PI],
         ],
         'Chân tháp Vành Mây': [
           ['crescent_podium_a', [0, 0, 0], 0],
@@ -878,6 +909,13 @@
       let decal = null;
       const roadsignDecals = {};
       const vacantNotice = vacancyNoticeMaterial(THREE);
+      const reviewMode = new URLSearchParams(location.search).get('look');
+      const reviewMaterial =
+        reviewMode === 'graybox'
+          ? new THREE.MeshStandardMaterial({ color: '#a8a8a8', roughness: 1, metalness: 0 })
+          : reviewMode === 'silhouette'
+            ? new THREE.MeshBasicMaterial({ color: '#000000', toneMapped: false, fog: false })
+            : null;
 
       function roadsignDecalMaterial(name) {
         if (roadsignDecals[name]) return roadsignDecals[name];
@@ -976,6 +1014,7 @@
             shopMaterials(THREE, recipes[state.recipeId], rows, {
               glowBoost: kitGlowBoost(file, state.glow),
               lightmap: kitLightmap(gltf.scene),
+              facade: kitFacadeTexture(gltf.scene),
               lightmapIntensity: state.ao ? 1 : 0,
               legends,
             }),
@@ -986,6 +1025,7 @@
           const set = shopMaterials(THREE, recipes[recipe.palette], rows, {
             glowBoost: kitGlowBoost('tower-parts.glb', state.glow),
             lightmap: kitLightmap(kits['tower-parts.glb'].scene),
+            facade: kitFacadeTexture(kits['tower-parts.glb'].scene),
             lightmapIntensity: state.ao ? 1 : 0,
             legends,
           });
@@ -1019,6 +1059,8 @@
             if (name === 'contact_shadow_a') {
               mesh.material = shadowMaterial;
               mesh.position.y += 0.012;
+            } else if (file === 'landmark-parts.glb' && reviewMaterial) {
+              mesh.material = reviewMaterial;
             } else if (matName === 'decal' && name.startsWith('roadsign_')) {
               mesh.material = roadsignDecalMaterial(name);
             } else if (matName === 'decal' && name === 'notice_a') {
@@ -1374,6 +1416,11 @@
       }
       show();
       if (query.get('view')) frame(query.get('view'));
+      if (reviewMode === 'silhouette') {
+        lightingHandle.update({ background: '#ffffff' });
+        floor.visible = false;
+        grid.visible = false;
+      }
 
       const clock = new THREE.Clock();
       renderer.setAnimationLoop(() => {
