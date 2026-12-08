@@ -4,12 +4,14 @@ import {
   Alert,
   Button,
   Chip,
+  Dialog,
   Divider,
   EmptyState,
   IconButton,
   KeyHint,
   Panel,
   ProgressBar,
+  SegmentedControl,
   Skeleton,
   Spinner,
   Text,
@@ -17,8 +19,13 @@ import {
 import { ICON_NAMES, ICON_WEIGHT, ICON_WEIGHTS, Icon } from '../react/icon.tsx';
 import { componentProps, registeredComponents } from '../src/registry.mjs';
 import registry from '../components/registry.json';
+import { SettingsDemo } from './settings-demo.tsx';
 import {
   DEMOS,
+  expandedHud,
+  HUD_STATES,
+  HUD_ZONES,
+  HudPreview,
   initialValues,
   LoginForm,
   PlayerDemo,
@@ -26,6 +33,7 @@ import {
   ShopDemo,
   type ComponentText,
   type DemoValues,
+  type HudStates,
 } from './demos.tsx';
 
 type Entry = Parameters<typeof initialValues>[1] & {
@@ -266,6 +274,51 @@ function LoginPreview({ text }: { text: ComponentText }) {
   );
 }
 
+function SettingsPreview({ text }: { text: ComponentText }) {
+  const settings = text.settings;
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="nv-settings-preview">
+      <div className="nv-dialog-frame">
+        <Panel
+          as="div"
+          className="nv-dialog nv-settings-frame"
+          shape="bevel-all"
+          cut="lg"
+          tone="primary"
+          duo="magenta"
+          surface="solid"
+          title={settings.dialogTitle}
+          titleLevel={3}
+          action={<IconButton icon="close" label={settings.close} tone="neutral" surface="glass" />}
+        >
+          <SettingsDemo text={settings} headingLevel="3" />
+        </Panel>
+      </div>
+      <Button
+        glow="none"
+        surface="glass"
+        tone="cyan"
+        data-settings-open
+        onClick={() => setOpen(true)}
+      >
+        {settings.open}
+      </Button>
+      <Dialog
+        size="xl"
+        open={open}
+        onClose={() => setOpen(false)}
+        title={settings.dialogTitle}
+        titleId="library-settings-title"
+        titleLevel={2}
+        closeLabel={settings.close}
+      >
+        <SettingsDemo text={settings} headingLevel="3" />
+      </Dialog>
+    </div>
+  );
+}
+
 function Pattern({ caption, children }: { caption: string; children: ReactNode }) {
   return (
     <figure className="nv-pattern">
@@ -328,6 +381,44 @@ function InteractionPatterns({ text }: { text: ComponentText }) {
           <Text variant="meta">{patterns.recoveryBody}</Text>
         </Panel>
       </Pattern>
+    </div>
+  );
+}
+
+function HudShowcase({ text }: { text: ComponentText }) {
+  const hud = text.hud;
+  const [states, setStates] = useState<HudStates>(expandedHud);
+  const change = (zone: keyof HudStates, state: HudStates[keyof HudStates]) =>
+    setStates({ ...states, [zone]: state });
+  return (
+    <div className="nv-hud-preview">
+      <div className="nv-hud-preview__controls">
+        {HUD_ZONES.map((zone) => (
+          <div key={zone} className="nv-hud-preview__control">
+            <Text variant="label">{hud.zones[zone]}</Text>
+            <SegmentedControl
+              label={hud.zones[zone]}
+              value={states[zone]}
+              options={HUD_STATES.map((state) => ({ value: state, label: hud.states[state] }))}
+              onValueChange={(next) => change(zone, next as HudStates[typeof zone])}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="nv-hud-preview__frames">
+        <figure className="nv-hud-preview__wide" data-hud-view="wide">
+          <figcaption>{hud.wide}</figcaption>
+          <div className="nv-hud-preview__screen">
+            <HudPreview text={text} states={states} onChange={change} />
+          </div>
+        </figure>
+        <figure className="nv-hud-preview__narrow" data-hud-view="narrow">
+          <figcaption>{hud.narrow}</figcaption>
+          <div className="nv-hud-preview__screen">
+            <HudPreview text={text} states={states} onChange={change} />
+          </div>
+        </figure>
+      </div>
     </div>
   );
 }
@@ -438,6 +529,9 @@ export function ComponentShowcase({ text }: { text: ComponentText }) {
       <IconSet text={text} />
       <h3 className="library-subhead">{text.scene}</h3>
       <Scene text={text} />
+      <h3 className="library-subhead">{text.hud.title}</h3>
+      <p className="lead">{text.hud.intro}</p>
+      <HudShowcase text={text} />
       <h3 className="library-subhead">{text.buttons}</h3>
       <ButtonMatrix text={text} />
       <h3 className="library-subhead">{text.form}</h3>
@@ -485,6 +579,9 @@ export function ComponentShowcase({ text }: { text: ComponentText }) {
           return Demo ? <Demo key={id} text={text} values={{}} /> : null;
         })}
       </div>
+      <h3 className="library-subhead">{text.settings.title}</h3>
+      <p className="lead">{text.settings.intro}</p>
+      <SettingsPreview text={text} />
       <h3 className="library-subhead">{text.patterns.title}</h3>
       <p className="lead">{text.patterns.intro}</p>
       <InteractionPatterns text={text} />

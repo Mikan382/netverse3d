@@ -23,9 +23,12 @@ const TYPES = {
 };
 const FIXTURES = fileURLToPath(new URL('../browser/fixtures/', import.meta.url));
 const KEYS = {
+  Tab: { code: 9 },
   Enter: { code: 13, text: '\r' },
   Escape: { code: 27 },
+  ArrowLeft: { code: 37 },
   ArrowUp: { code: 38 },
+  ArrowRight: { code: 39 },
   ArrowDown: { code: 40 },
 };
 

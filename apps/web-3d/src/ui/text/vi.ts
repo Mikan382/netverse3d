@@ -1,8 +1,16 @@
+import { pluralMessage } from './locale-messages.ts';
+
+const hudModes = { expanded: 'Mở rộng', compact: 'Thu gọn', hidden: 'Ẩn' } as const;
+
 export const vi = {
   app: {
     title: 'Netverse 3D',
     description: 'Tiệm net 3D của Netverse',
     stageLabel: 'Tiệm net 3D',
+  },
+  dialogue: {
+    speakers: {},
+    subtitles: {},
   },
   pwa: {
     install: 'Cài ứng dụng',
@@ -23,8 +31,8 @@ export const vi = {
   inbox: {
     title: 'Thông báo',
     close: 'Đóng thông báo',
-    withUnread: (count: number) => `Thông báo, ${count} chưa đọc`,
-    unread: (count: number) => `${count} chưa đọc`,
+    withUnread: pluralMessage('count', { other: 'Thông báo, {count} chưa đọc' }),
+    unread: pluralMessage('count', { other: '{count} chưa đọc' }),
     markRead: 'Đánh dấu đã đọc',
     readAll: 'Đọc tất cả',
     loading: 'Đang tải thông báo…',
@@ -36,7 +44,7 @@ export const vi = {
     pages: 'Trang thông báo',
     previous: 'Trang trước',
     next: 'Trang sau',
-    page: (page: number, total: number) => `Trang ${page} / ${total}`,
+    page: 'Trang {page} / {total}',
   },
   account: {
     accountLabel: 'Tài khoản',
@@ -94,6 +102,10 @@ export const vi = {
     },
   },
   hud: {
+    hideAll: 'Ẩn toàn bộ HUD',
+    changeZone: '{action} {zone}',
+    modes: hudModes,
+    label: 'HUD người chơi',
     fps: 'FPS',
     calls: 'lời gọi vẽ',
     triangles: 'tam giác',
@@ -101,8 +113,73 @@ export const vi = {
     quality: 'Chất lượng',
     contactShadows: 'Bóng tiếp đất',
     measuring: 'Đang đo 30 giây…',
-    frameMetrics: (fps: number, median: number, p95: number, duration: number) =>
-      `${Math.round(fps)} FPS · trung vị ${median.toFixed(1)} ms · p95 ${p95.toFixed(1)} ms · ${(duration / 1000).toFixed(1)} giây`,
+    frameMetrics: '{fps} FPS · trung vị {median} ms · p95 {p95} ms · {duration} giây',
+  },
+  statusCard: {
+    label: 'Thẻ trạng thái',
+  },
+  launcher: {
+    inbox: 'Hộp thư',
+    settings: 'Cài đặt',
+  },
+  settings: {
+    language: { loading: 'Đang tải ngôn ngữ…', error: 'Chưa tải được ngôn ngữ.', retry: 'Thử lại' },
+    title: 'Cài đặt',
+    close: 'Đóng cài đặt',
+    groupsLabel: 'Nhóm cài đặt',
+    lockedLabel: 'Sau',
+    groups: {
+      graphics: {
+        label: 'Đồ hoạ',
+        description: 'Áp ngay khi đổi, lưu trên thiết bị này.',
+      },
+      interface: { label: 'Giao diện', description: 'Áp ngay khi đổi, lưu trên thiết bị này.' },
+      audio: { label: 'Âm thanh' },
+      controls: { label: 'Điều khiển' },
+      voice: { label: 'Micro và giọng' },
+      sharing: { label: 'Màn hình và chia sẻ' },
+      privacy: { label: 'Riêng tư' },
+      notices: { label: 'Thông báo' },
+    },
+    strings: {
+      'settings.interface.language.label': 'Ngôn ngữ giao diện',
+      'settings.interface.language.description': 'Đổi ngôn ngữ khi đang chơi.',
+      'settings.graphics.quality.label': 'Mức chất lượng',
+      'settings.graphics.quality.description': 'Tự động chọn theo máy, Thấp chạy mượt trên máy yếu',
+      'settings.hud.status.label': 'Thẻ trạng thái',
+      'settings.hud.status.description': 'Hiện giờ, tiệm và lối vào tài khoản.',
+      'settings.hud.context-action.label': 'Gợi ý hành động',
+      'settings.hud.context-action.description': 'Hiện khi có vật trong tầm tương tác.',
+      'settings.hud.launcher.label': 'Thanh mở ứng dụng',
+      'settings.hud.launcher.description': 'Mở cài đặt và các tiện ích trong game.',
+      'settings.hud.state-bar.label': 'Thanh phiên thuê',
+      'settings.hud.state-bar.description': 'Giờ thuê còn lại vẫn hiện khi có phiên.',
+      'settings.hud.notices.label': 'Thông báo nhanh',
+      'settings.hud.notices.description': 'Thông báo lỗi vẫn hiện khi ẩn HUD.',
+    } as Record<string, string>,
+    options: {
+      'graphics.quality': { auto: 'Tự động', low: 'Thấp', medium: 'Vừa', high: 'Cao' },
+      'hud.status': hudModes,
+      'hud.context-action': hudModes,
+      'hud.launcher': hudModes,
+      'hud.state-bar': hudModes,
+      'hud.notices': hudModes,
+    } as Record<string, Record<string, string>>,
+    on: 'Bật',
+    off: 'Tắt',
+    decrease: 'Giảm {label}',
+    increase: 'Tăng {label}',
+    reset: pluralMessage('count', { other: 'Khôi phục mặc định ({count})' }),
+    atDefault: 'Đang ở mặc định',
+    resetDone: pluralMessage('count', { other: 'Đã khôi phục {count} cài đặt về mặc định.' }),
+    undo: 'Hoàn tác',
+    confirmTitle: 'Khôi phục {group} về mặc định?',
+    confirmBody: 'Các cài đặt dưới đây trở về mặc định. Các nhóm khác giữ nguyên.',
+    confirmCaption: 'Thay đổi sẽ áp',
+    confirmEmpty: 'Không có gì để khôi phục',
+    confirmColumns: { name: 'Cài đặt', current: 'Hiện tại', default: 'Mặc định' },
+    cancel: 'Huỷ',
+    confirm: 'Khôi phục',
   },
   quality: {
     low: 'thấp',
@@ -123,10 +200,11 @@ export const vi = {
     cancel: 'Hủy',
     sessionLabel: 'Phiên đang mở',
     endSession: 'Kết thúc phiên',
-    machine: (seatId: string) => `Máy ${seatId.replace(/^seat-/, '')}`,
-    desktopLabel: (machine: string) => `Màn hình điều khiển ${machine}`,
+    machine: 'Máy {seatId}',
+    desktopLabel: 'Màn hình điều khiển {machine}',
     minimizeDesktop: 'Thu nhỏ màn hình điều khiển',
-    restoreDesktop: (machine: string) => `Mở ${machine}`,
+    machineScreen: 'Màn hình máy',
+    sessionBarLabel: 'Phiên thuê {machine}',
     comingSoon: 'Sắp có',
     denied: {
       occupied: 'Máy này đang có người ngồi',
@@ -144,6 +222,6 @@ export const vi = {
     ready: 'Sẵn sàng',
     restored: 'Đã dựng lại sau khi mất ngữ cảnh',
     lost: 'Mất ngữ cảnh WebGL, đang chờ khôi phục',
-    error: (reason: string) => `Không vẽ được tiệm: ${reason}`,
+    error: 'Không vẽ được tiệm: {reason}',
   },
 } as const;

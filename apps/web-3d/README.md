@@ -19,6 +19,12 @@ pnpm --filter @netverse/web-3d test
 
 Test khói chỉ chạy khi mô hình là tệp thật; trên máy chưa `git lfs pull` hoặc trên CI chưa tải LFS thì ca đó được ghi là bỏ qua, không phải xanh.
 
+## Gói ngôn ngữ
+
+Bản xuất mặc định dùng Tiếng Việt. Gói chữ ở `src/ui/text/`, danh mục tại `locale-catalog.ts`. Next.js tách gói theo phiên bản và trình duyệt chỉ yêu cầu gói được chọn. Mã giao diện dùng khoá chuỗi và định dạng theo locale.
+
+Khi thêm locale, cung cấp cùng bộ khoá và tham số. Bước build kiểm cấu trúc, tham số và nhánh số nhiều. Chạy `NETVERSE_LOCALE_PREVIEW=1 pnpm --filter @netverse/web-3d build` để dựng bản kiểm chữ dài ở màn 390px. Điều kiện chuyển locale trong phiên theo ADR-0072.
+
 ## Cài Netverse trên thiết bị
 
 - Mở bản web qua HTTPS hoặc dùng `pnpm --filter @netverse/web-3d build` rồi `preview` trên `localhost` để thử trên máy phát triển.
@@ -35,6 +41,14 @@ Các yêu cầu tài khoản dùng `/api/identity/v1` qua gateway. Khi chạy `p
 Sau khi đăng nhập, nút **Thông báo** mở hộp thư của tài khoản. Người chơi có thể đánh dấu từng tin hoặc tất cả là đã đọc. Giao diện đồng bộ số chưa đọc qua `/api/notification/v1/inbox` mỗi 30 giây khi tab hiển thị, và tải danh sách khi mở hộp thư. Ở dev, các yêu cầu thông báo cũng đi qua gateway Compose.
 
 Tham số trên URL: `?shop=<id>` chọn tiệm mẫu, `?quality=low|medium|high` ép mức chất lượng, `?probe=context-loss` giả lập mất ngữ cảnh WebGL để kiểm khôi phục.
+
+## Bảng gỡ lỗi
+
+Bảng gỡ lỗi ở góc trên trái hiện FPS, lời gọi vẽ, tam giác, trạng thái sẵn sàng, ô chọn tiệm, công tắc bóng tiếp đất và ô chọn chất lượng. Người chơi không thấy bảng này.
+
+- Khi chạy `pnpm --filter @netverse/web-3d dev`, bảng luôn hiện.
+- Ở bản build, kể cả bản production và bản build room giả, thêm `debug` vào URL để bật, ví dụ `/?debug` hoặc `/?quality=low&measure=1&debug` khi đo khung hình trên máy thật. Không cần build riêng, không có cờ trong `docs/flags.yaml`.
+- Khi bảng ẩn, các thuộc tính `data-*` của `#stage` (`data-ready`, `data-quality`, `data-frames`, `data-rebuilds`, `data-recipe`, `data-lighting` và các thuộc tính khác) vẫn có, nên smoke và công cụ đo đọc được như cũ. Các thuộc tính `data-hud-*` nằm trong bảng nên chỉ có khi bảng hiện.
 
 ## Điều khiển
 
@@ -60,12 +74,13 @@ Tham số trên URL: `?shop=<id>` chọn tiệm mẫu, `?quality=low|medium|high
 ```
 app/                  layout, trang và component giữ canvas, nơi duy nhất nối giao diện với cảnh
 src/state/            kho Redux Toolkit: slice và store, chỉ import @reduxjs/toolkit
+src/settings/         sổ cài đặt người chơi (ADR-0071): khai mục, lưu trên thiết bị, slice và khôi phục theo nhóm
 src/scene/            dựng cảnh three.js từ công thức, nhân vật, camera, mức chất lượng; lớp duy nhất dùng three
 src/game/             đọc phím, chuột, chạm thành ý định di chuyển; vòng đi bộ theo nhịp cố định; biên của tiệm; máy trong tầm với và chỗ ngồi
 src/net/              phiên làm việc với phòng: vào phòng, xin máy, rời máy, và tóm tắt chuyện ngồi máy cho giao diện
 src/types/            khai kiểu cho mã chạy JavaScript của game-assets
 src/ui/               giao diện React phủ trên canvas, đọc kho bằng useSelector và gửi lệnh bằng dispatch
-src/ui/text/vi.ts     mọi câu người chơi thấy, component gọi theo khoá
+src/ui/text/          danh mục locale, gói chữ và định dạng hiển thị
 dev/                  room server giả chạy trong trình duyệt theo giao thức nháp; chỉ được nạp khi bật cờ `NEXT_PUBLIC_ROOM=fake`
 scripts/              chép tài sản vào public, máy chủ xem bản xuất tĩnh
 test/                 thử trang bằng Chrome headless trên bản xuất tĩnh
@@ -73,7 +88,7 @@ test/                 thử trang bằng Chrome headless trên bản xuất tĩn
 
 Mỗi component có một tệp `.module.css` cạnh nó; màu, cỡ chữ và khoảng cách lấy từ biến trong `app/globals.css`. Kho trạng thái chỉ giữ thứ đổi thưa mà giao diện cần (số đo mỗi nửa giây, mức chất lượng, lỗi, tiệm đang chọn); vị trí và khung xương không đi qua kho. Luật ranh giới giữa các lớp ở `docs/wiki/engineering/web-client.md`.
 
-Bảng đo hiện FPS, lời gọi vẽ và tam giác của mỗi khung, kể cả hậu xử lý. Mức chất lượng chọn theo máy: điện thoại hoặc máy yếu ở mức thấp, đồ hoạ tích hợp ở mức vừa, card rời ở mức cao; đổi được bằng tay. Mất ngữ cảnh WebGL thì cảnh tự dựng lại khi trình duyệt trả lại ngữ cảnh.
+Bảng gỡ lỗi hiện FPS, lời gọi vẽ và tam giác của mỗi khung, kể cả hậu xử lý. Mức chất lượng mặc định là Tự động, tức là chọn theo máy: điện thoại hoặc máy yếu ở mức thấp, đồ hoạ tích hợp ở mức vừa, card rời ở mức cao. Người chơi đổi mức trong nhóm Đồ hoạ của bảng Cài đặt (nút bánh răng ở lối mở nhanh); mức đã chọn lưu trên thiết bị, khôi phục mặc định đưa về Tự động. `?quality=` trên URL ép mức cho lần tải đó mà không đổi giá trị đã lưu. Mất ngữ cảnh WebGL thì cảnh tự dựng lại khi trình duyệt trả lại ngữ cảnh.
 
 Docker: build từ gốc repo, `docker build -f apps/web-3d/Dockerfile .`, ra một ảnh nginx phục vụ bản xuất tĩnh.
 

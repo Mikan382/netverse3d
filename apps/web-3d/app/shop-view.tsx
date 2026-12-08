@@ -4,13 +4,19 @@ import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import type { FrameMeasurement } from '@netverse/game-assets/runtime/frame-measurement.mjs';
 import { detectQuality } from '../src/scene/quality.ts';
+import {
+  connectQualitySetting,
+  resolveQuality,
+  selectQualityChoice,
+} from '../src/settings/quality.ts';
 import { createShopScene, loadShopAssets, type ShopScene } from '../src/scene/shop-scene.ts';
 import {
   DEFAULT_RECIPE,
   NO_ROOM,
   errorRaised,
   isQualityLevel,
-  nearbySeatChanged,
+  nearbyActionChanged,
+  nearbySeatOf,
   qualityRequested,
   rentalConfirmationCancelled,
   rentalConfirmationRequested,
@@ -28,13 +34,13 @@ import type { createAppStore, RootState } from '../src/state/store.ts';
 import type { Seat } from '../src/game/seats.ts';
 import { createRoomSession, type RoomSession } from '../src/net/room-session.ts';
 import { connectSeatRequests } from '../src/game/seat-requests.ts';
+import { debugPanelEnabled } from '../src/ui/debug-panel.ts';
 import Hud from '../src/ui/hud.tsx';
-import Notices from '../src/ui/notices.tsx';
+import PlayerHud from '../src/ui/player-hud.tsx';
 import RecoveryOverlay from '../src/ui/recovery-overlay.tsx';
-import SeatPrompt from '../src/ui/seat-prompt.tsx';
-import SeatDesktop from '../src/ui/seat-desktop.tsx';
 import { applyInterfaceTheme, readThemePalette } from '../src/ui/interface-theme.ts';
-import { vi } from '../src/ui/text/vi.ts';
+import { useUiLocale } from '../src/ui/text/locale-provider.tsx';
+import type { AccountEntry } from './account-entry.tsx';
 import styles from './shop-view.module.css';
 
 const ASSETS_BASE = '/game-assets';
@@ -63,15 +69,23 @@ function pickRecipe(ids: string[], requested: string | null): string {
   return ids[0] ?? DEFAULT_RECIPE;
 }
 
-export default function ShopView({ app }: { app: ReturnType<typeof createAppStore> }) {
+export default function ShopView({
+  app,
+  entry,
+}: {
+  app: ReturnType<typeof createAppStore>;
+  entry: AccountEntry;
+}) {
+  const { messages } = useUiLocale();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shopRef = useRef<ShopScene | null>(null);
   const contactShadowsRef = useRef(true);
   const [contactShadows, setContactShadows] = useState(true);
   const [measuring, setMeasuring] = useState(false);
+  const [showDebug, setShowDebug] = useState(false);
   const [frameMetrics, setFrameMetrics] = useState<FrameMeasurement | null>(null);
   const scene = useSelector((state: RootState) => state.shop.scene);
-  const nearbySeat = useSelector((state: RootState) => state.shop.nearbySeat);
+  const nearbySeat = useSelector((state: RootState) => nearbySeatOf(state.shop));
   const seating = useSelector((state: RootState) => state.shop.seating);
   const recipes = useSelector((state: RootState) => state.shop.recipes);
 
@@ -83,6 +97,10 @@ export default function ShopView({ app }: { app: ReturnType<typeof createAppStor
     return applyInterfaceTheme(root, { quality: scene.quality, accent }, palette);
   }, [scene.quality, scene.recipeId, recipes]);
   const [lightingId, setLightingId] = useState('');
+
+  useEffect(() => {
+    setShowDebug(debugPanelEnabled(process.env.NODE_ENV, window.location.search));
+  }, []);
 
   useEffect(() => {
     const { store, listener } = app;
@@ -144,6 +162,14 @@ export default function ShopView({ app }: { app: ReturnType<typeof createAppStor
       effect: () => shop?.use(),
     });
     const stopSeatRequests = connectSeatRequests(listener, () => session);
+    const detect = () =>
+      detectQuality({
+        hardwareConcurrency: navigator.hardwareConcurrency,
+        devicePixelRatio: window.devicePixelRatio,
+        mobile: MOBILE_AGENT.test(navigator.userAgent),
+        renderer: shop?.rendererName() ?? '',
+      });
+    const stopQualitySetting = connectQualitySetting(listener, detect);
     const stopQuality = listener.startListening({
       actionCreator: qualityRequested,
       effect: (action) => shop?.setQuality(action.payload),
@@ -174,7 +200,7 @@ export default function ShopView({ app }: { app: ReturnType<typeof createAppStor
           onFrameMetrics: measure ? setFrameMetrics : undefined,
           onState: (state) => store.dispatch(sceneChanged(state)),
           onError: (message) => store.dispatch(errorRaised(message)),
-          onNearbySeat: (seatId) => store.dispatch(nearbySeatChanged(seatId)),
+          onNearbyAction: (action) => store.dispatch(nearbyActionChanged(action)),
           onSeatRequest: (seatId, from) => {
             if (session) store.dispatch(rentalConfirmationRequested({ seatId, from }));
           },
@@ -187,12 +213,7 @@ export default function ShopView({ app }: { app: ReturnType<typeof createAppStor
         shop.setQuality(
           isQualityLevel(requested)
             ? requested
-            : detectQuality({
-                hardwareConcurrency: navigator.hardwareConcurrency,
-                devicePixelRatio: window.devicePixelRatio,
-                mobile: MOBILE_AGENT.test(navigator.userAgent),
-                renderer: shop.rendererName(),
-              }),
+            : resolveQuality(selectQualityChoice(store.getState()), detect),
         );
         if (params.get('probe') === 'context-loss') shop.simulateContextLoss();
         await openRoom();
@@ -206,6 +227,7 @@ export default function ShopView({ app }: { app: ReturnType<typeof createAppStor
       cancelled = true;
       stopRecipe();
       stopQuality();
+      stopQualitySetting();
       stopUse();
       stopSeatRequests();
       roomTurn += 1;
@@ -234,22 +256,32 @@ export default function ShopView({ app }: { app: ReturnType<typeof createAppStor
       data-restored={String(scene.restored)}
       data-quality={scene.quality}
     >
-      <canvas id="gl" className={styles.canvas} ref={canvasRef} aria-label={vi.app.stageLabel} />
-      <div className={styles.corner}>
-        <Hud
-          contactShadows={contactShadows}
-          measuring={measuring}
-          frameMetrics={frameMetrics}
-          onContactShadowsChange={(enabled) => {
-            contactShadowsRef.current = enabled;
-            setContactShadows(enabled);
-            shopRef.current?.setContactShadows(enabled);
-          }}
-        />
-        <SeatDesktop />
-        <Notices />
-      </div>
-      <SeatPrompt />
+      <PlayerHud
+        scene={
+          <canvas
+            id="gl"
+            className={styles.canvas}
+            ref={canvasRef}
+            aria-label={messages.app.stageLabel}
+          />
+        }
+        account={entry.account}
+        inbox={entry.inbox}
+        debug={
+          showDebug && (
+            <Hud
+              contactShadows={contactShadows}
+              measuring={measuring}
+              frameMetrics={frameMetrics}
+              onContactShadowsChange={(enabled) => {
+                contactShadowsRef.current = enabled;
+                setContactShadows(enabled);
+                shopRef.current?.setContactShadows(enabled);
+              }}
+            />
+          )
+        }
+      />
       <RecoveryOverlay />
     </div>
   );

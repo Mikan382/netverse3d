@@ -82,3 +82,32 @@ test('bốn hướng đều lùi nửa bề dày tường vào lô, không đổ
       );
   }
 });
+
+test('mặt giáp nhà dùng tường chung tới mái, kể cả khi cao hơn nhà bên', () => {
+  const block = structuredClone(HOUSE_EXAMPLE_BLOCK);
+  const corner = block.lots.at(-1);
+  corner.facing = 'west';
+  const covered = housePlan(block).filter((item) => item.lot === corner.id);
+  assert.equal(
+    covered.some((item) => item.kit === 'street-parts'),
+    false,
+  );
+  assert.equal(covered.find((item) => item.slot === 'house_body').part, 'house_body_e');
+  assert.equal(covered.find((item) => item.slot === 'house_roof').part, 'house_roof_i');
+  corner.storeys = ['a', 'b'];
+  const taller = housePlan(block).filter((item) => item.lot === corner.id);
+  assert.deepEqual(
+    taller.filter((item) => item.slot === 'house_body').map((item) => item.part),
+    ['house_body_e', 'house_body_e', 'house_body_e'],
+  );
+  assert.deepEqual(
+    taller.filter((item) => item.slot === 'storey').map((item) => item.position[1]),
+    [],
+  );
+  assert.equal(taller.filter((item) => item.slot === 'roof').length, 0);
+  block.lots[1].kind = 'empty';
+  assert.equal(
+    housePlan(block).filter((item) => item.lot === corner.id && item.slot === 'shopfront').length,
+    2,
+  );
+});

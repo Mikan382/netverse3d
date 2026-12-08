@@ -48,9 +48,11 @@
       "tower-parts.glb": "Module toà nhà",
       "lighting-probes.glb": "Tham chiếu ánh sáng",
       "contact-shadow.glb": "Bóng tiếp đất",
-      "house-shell.glb": "Vỏ nhà ống"
+      "house-shell.glb": "Vỏ nhà ống",
+      "credit-coin.glb": "Xèng"
     },
     "slots": {
+      "credit_coin": "Đồng Xèng",
       "tower_facade": "Mặt tiền dùng chung",
       "lane": "Làn đường lớn",
       "median": "Dải phân cách",
@@ -173,6 +175,7 @@
       "house_roof": "Mái phủ lô và tường chắn"
     },
     "variantNames": {
+      "credit_coin_a": "Đồng Xèng chữ N",
       "bollard_b": "Cột chắn xe vuông có phản quang",
       "shopfront_b": "Tầng trệt kính và cửa trượt",
       "storey_c": "Tầng lam chắn nắng",

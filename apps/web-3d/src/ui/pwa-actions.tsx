@@ -5,13 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { noticeAdded } from '../state/notice-slice.ts';
 import type { AppDispatch, RootState } from '../state/store.ts';
-import { vi } from './text/vi.ts';
-import styles from './pwa-actions.module.css';
+import { useUiLocale } from './text/locale-provider.tsx';
 
 type InstallPrompt = Event & { prompt: () => Promise<unknown> };
 type UpdateAction = ServiceWorker | 'reload';
 
-export default function PwaActions() {
+export function usePwaInstallAction() {
+  const { messages } = useUiLocale();
   const [install, setInstall] = useState<InstallPrompt | null>(null);
   const [update, setUpdate] = useState<UpdateAction | null>(null);
   const activating = useRef(false);
@@ -102,18 +102,18 @@ export default function PwaActions() {
   if (update || !install) return null;
 
   return (
-    <div className={styles.actions} aria-live="polite">
-      <Button
-        surface="neon"
-        tone="cyan"
-        duo="magenta"
-        onClick={() => {
-          setInstall(null);
-          void install.prompt().catch(() => undefined);
-        }}
-      >
-        {vi.pwa.install}
-      </Button>
-    </div>
+    <Button
+      shape="bevel-all"
+      cut="md"
+      surface="neon"
+      tone="cyan"
+      duo="magenta"
+      onClick={() => {
+        setInstall(null);
+        void install.prompt().catch(() => undefined);
+      }}
+    >
+      {messages.pwa.install}
+    </Button>
   );
 }

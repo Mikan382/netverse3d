@@ -14,7 +14,7 @@ Trang này được sinh từ `docs/requirements/registry.yaml`. Sửa trong t�
 
 | Mã | Yêu cầu | Trạng thái | Ưu tiên | Thành phần |
 | --- | --- | --- | --- | --- |
-| REQ-001 | Đăng ký và đăng nhập bằng tài khoản | Đã chốt | Bắt buộc | `identity` |
+| REQ-001 | Đăng ký và đăng nhập bằng tài khoản | Đã làm | Bắt buộc | `identity` |
 | REQ-002 | Phân quyền theo vai trò người chơi, chủ tiệm, quản trị | Đã làm | Bắt buộc | `identity` |
 | REQ-003 | Tạo và chỉnh nhân vật | Đã chốt | Bắt buộc | `web-3d` |
 | REQ-004 | Web 3D chạy trên máy tính và điện thoại | Đã chốt | Bắt buộc | `web-3d` |
@@ -23,6 +23,10 @@ Trang này được sinh từ `docs/requirements/registry.yaml`. Sửa trong t�
 | REQ-048 | Chạy toàn hệ thống trên Kubernetes local và trong CI | Đã chốt | Bắt buộc | `infra` |
 | REQ-052 | Giao diện thống nhất theo hệ thiết kế | Đã chốt | Bắt buộc | `ui` |
 | REQ-061 | Một phiên tài khoản và một tab điều khiển game | Đã chốt | Bắt buộc | `identity` |
+| REQ-070 | Username duy nhất làm ID người chơi | Đã chốt | Bắt buộc | `identity` |
+| REQ-071 | HUD người chơi theo vùng và theo trạng thái | Đã chốt | Bắt buộc | `ui` |
+| REQ-072 | Bảng cài đặt người chơi theo nhóm | Đã chốt | Bắt buộc | `ui` |
+| REQ-074 | Giao diện và thoại NPC đa ngôn ngữ trên Web 3D và PWA | Đã chốt | Nên có | `web-3d` |
 
 ## M2 · Lát cắt đầu
 
@@ -35,6 +39,7 @@ Trang này được sinh từ `docs/requirements/registry.yaml`. Sửa trong t�
 | REQ-039 | Thế giới mang bối cảnh Sài Gòn cyber | Đã chốt | Nên có | `web-3d` |
 | REQ-040 | Mỗi tiệm có bản sắc riêng | Đã chốt | Bắt buộc | `game-assets` |
 | REQ-041 | Góc console trong tiệm | Đã bỏ | Nên có | `game-assets` |
+| REQ-069 | Trang mở đầu và chuyển tiếp vào game | Đã chốt | Nên có | `web-3d` |
 
 ## M3 · Xèng và Payment
 
@@ -78,7 +83,7 @@ Trang này được sinh từ `docs/requirements/registry.yaml`. Sửa trong t�
 | --- | --- | --- | --- | --- |
 | REQ-017 | Vào tiệm và di chuyển đa người realtime | Đã chốt | Bắt buộc | `game` |
 | REQ-018 | Ngồi vào máy và giữ chỗ không trùng | Đã chốt | Bắt buộc | `game` |
-| REQ-019 | Từ 100 người trở lên trong một phòng | Nháp | Nên có | `game` |
+| REQ-019 | Từ 100 người trở lên trong một phòng | Đã chốt | Nên có | `game` |
 | REQ-020 | Giao lưu giữa người chơi | Đã chốt | Nên có | `game` |
 | REQ-021 | Máy bán nước và đồ ăn trong tiệm | Nháp | Có thì tốt | `game` |
 | REQ-034 | Màn hình chung của tiệm | Đã chốt | Nên có | `game` |
@@ -91,6 +96,7 @@ Trang này được sinh từ `docs/requirements/registry.yaml`. Sửa trong t�
 | REQ-064 | Nhạc chung và tranh trong tiệm | Đã chốt | Nên có | `game` |
 | REQ-065 | Trang cài đặt quyền và thiết bị của người chơi | Đã chốt | Nên có | `web-3d` |
 | REQ-066 | Tương tác với đồ vật trong tiệm | Đã chốt | Có thì tốt | `game` |
+| REQ-073 | Thư viện hành động nhân vật và cảnh duyệt | Đã chốt | Nên có | `game-assets` |
 
 ## M6 · Bot học tăng cường
 
@@ -131,7 +137,7 @@ Nguồn: `mentor-brief`, `mentor-architecture-full`
 
 ### REQ-003: Tạo và chỉnh nhân vật
 
-Người chơi có thể tạo và chỉnh nhân vật trên bộ xương chung, chọn tóc, áo, quần, giày và tối đa một phụ kiện. M1 có năm mẫu cho mỗi nhóm cùng lựa chọn không dùng; khi không dùng áo, quần hoặc giày tùy chỉnh, nhân vật vẫn có lớp trang phục cơ bản kín đáo. Màu chọn từ bảng cố định. Tài khoản đổi nhân vật tự do và lưu công thức server-side trong module hồ sơ nhân vật của Identity. Khách dùng nhân vật mặc định; tài khoản có thể bỏ qua tạo nhân vật để dùng mặc định và mở lại màn tạo hoặc chỉnh sửa từ bảng tài khoản. Người đã đăng nhập xem được hồ sơ công khai của người chơi khác từ nhân vật hoặc danh sách trong tiệm; M1 cho phép dùng room giả để nghiệm thu luồng. Mở khóa món theo REQ-057, tìm người theo ID và kết bạn không thuộc đợt đầu.
+Người chơi có thể tạo và chỉnh nhân vật trên bộ xương chung, chọn tóc, áo, quần, giày và tối đa một phụ kiện. M1 có năm mẫu cho mỗi nhóm cùng lựa chọn không dùng; khi không dùng áo, quần hoặc giày tùy chỉnh, nhân vật vẫn có lớp trang phục cơ bản kín đáo. Màu chọn từ bảng cố định. Tài khoản đổi nhân vật tự do và lưu công thức server-side trong module hồ sơ nhân vật của Identity. Khách dùng nhân vật mặc định; tài khoản có thể bỏ qua tạo nhân vật để dùng mặc định và mở lại màn tạo hoặc chỉnh sửa từ bảng tài khoản. Người đã đăng nhập xem được hồ sơ công khai của người chơi khác, gồm tên hiển thị, username theo REQ-070 và nhân vật, từ nhân vật hoặc danh sách trong tiệm; M1 cho phép dùng room giả để nghiệm thu luồng. Mở khóa món theo REQ-057, tìm người theo ID và kết bạn không thuộc đợt đầu.
 
 Nguồn: `mentor-architecture-lite`, `mentor-demo`, `team-decision`
 
@@ -203,7 +209,7 @@ Nguồn: `mentor-brief`, `mentor-architecture-lite`, `team-decision`
 
 ### REQ-015: Duyệt tiệm và nội dung
 
-Quản trị viên duyệt tiệm và xử lý nội dung vi phạm.
+Quản trị viên hậu kiểm tiệm và xử lý nội dung vi phạm. Tiệm mở cửa ngay khi đủ điều kiện thuê đất và license, không chờ duyệt trước. Quản trị viên xem danh sách tiệm, ẩn hoặc khóa tiệm vi phạm kèm lý do, mọi thao tác có dấu vết. Khi tiệm bị khóa, tiệm không nhận khách mới; phiên thuê đang chạy bị khóa máy và chốt phần đã dùng theo ADR-0049, khách được báo; số dư Xèng của khách tại tiệm giữ nguyên và dùng lại được khi tiệm mở lại.
 
 Nguồn: `mentor-architecture-lite`
 
@@ -227,7 +233,7 @@ Nguồn: `mentor-brief`, `mentor-architecture-full`, `mentor-demo`
 
 ### REQ-019: Từ 100 người trở lên trong một phòng
 
-Một phòng giữ được tối thiểu 100 người chơi ổn định; game server mở rộng được theo chiều ngang.
+Một phòng giữ ổn định ít nhất 100 người chơi thật; tiệm đông hơn thì mở thêm bản sao song song của tiệm. Game server mở rộng được theo chiều ngang. Ngưỡng đạt đo trên pod giới hạn tài nguyên theo ADR-0067 mục 12.
 
 Nguồn: `mentor-architecture-full`, `mentor-architecture-lite`
 
@@ -269,7 +275,7 @@ Nguồn: `mentor-architecture-full`, `team-decision`
 
 ### REQ-026: Triển khai production trên Kubernetes
 
-Staging và production chạy trên một máy chủ dùng chung, mỗi môi trường một cụm k3d; deploy từ GitHub Actions qua OIDC, theo ADR-0037. Hệ thống có Kafka cho sự kiện và hàng đợi việc nền. Nền móng chạy local và CI ở REQ-048.
+Staging và production chạy trên một máy chủ dùng chung, mỗi môi trường một cụm k3d; deploy từ GitHub Actions qua OIDC, theo ADR-0037. Hệ thống có Kafka cho sự kiện; việc nền định kỳ chạy ở `workers/jobs` bằng pg-boss theo ADR-0063. Nền móng chạy local và CI ở REQ-048.
 
 Nguồn: `mentor-architecture-full`, `team-decision`
 
@@ -522,5 +528,41 @@ Nguồn: `team-decision`
 ### REQ-068: Nhắc hạn có cấu hình
 
 Hệ thống nhắc trước khi một quyền có hạn hết hạn, license máy làm đầu tiên. platform_admin đặt bộ mốc nhắc mặc định và phạm vi; chủ tiệm bật, tắt và chọn mốc cho tiệm mình trong phạm vi đó. Nhắc tự động theo mốc, nhắc khi chủ tiệm hoặc nhân viên có quyền đăng nhập, gửi qua hộp thư trong game và email; platform_admin gửi nhắc tay tới chủ tiệm. Nhân viên có quyền quản lý license xem và nhận nhắc, chỉ chủ tiệm mua và gia hạn; khách đang ngồi chỉ được báo khi phiên bị ảnh hưởng. Theo ADR-0063 và ADR-0052.
+
+Nguồn: `team-decision`
+
+### REQ-069: Trang mở đầu và chuyển tiếp vào game
+
+Trang mở đầu giới thiệu Netverse bằng cảnh thật của game, hiện lần đầu trên mỗi trình duyệt hoặc thiết bị và khi người chơi chủ động quay lại. Khi chuẩn bị vào game có đoạn trình diễn, thời lượng là cấu hình, khởi tạo 15 giây. Trình diễn và trạng thái game sẵn sàng độc lập nhau; bỏ qua trình diễn không có nghĩa là game đã sẵn sàng. Người chơi đã bỏ qua thì tự vào game khi sẵn sàng; chưa bỏ qua thì hiện nút vào game khi sẵn sàng và chờ người chơi chọn, kể cả khi trình diễn đã hết. Trình diễn hết trước khi game sẵn sàng thì giữ màn tải có cảnh chuyển động nhẹ. Khởi tạo lỗi thì giải thích, cho thử lại hoặc về trang mở đầu, không bắt đăng nhập lại. Âm thanh mặc định tắt. Thiết bị không giữ được 30 khung hình ở phân vị 5% theo ADR-0017 thì xem video quay sẵn của cùng cảnh. Cảnh chọn sau bản xem thử từ bốn nguồn khu mẫu đầu tiên, tiệm mẫu bên trong, đi từ phố vào tiệm và hai tháp điểm nhấn.
+
+Nguồn: `team-decision`
+
+### REQ-070: Username duy nhất làm ID người chơi
+
+Mỗi tài khoản có một username duy nhất do người chơi tự chọn trước khi vào game, dài 3–20 ký tự gồm a-z, 0-9, dấu chấm và gạch dưới, bắt đầu bằng chữ, không phân biệt hoa thường, có danh sách tên cấm cấu hình được. Tài khoản đã có được hỏi ở lần đăng nhập tới; luồng đăng ký của REQ-001 không đổi. Username đổi được, mỗi lần cách nhau số ngày cấu hình, khởi tạo 30; tên cũ được giữ trong cùng khoảng đó. Hồ sơ công khai hiện username; trong room realtime người chơi được định danh bằng id tài khoản không đổi, theo ADR-0069.
+
+Nguồn: `team-decision`
+
+### REQ-071: HUD người chơi theo vùng và theo trạng thái
+
+Khi chơi, giao diện 2D chia thành các vùng cố định, mỗi vùng trả lời một câu hỏi và chỉ một nguồn trạng thái ghi vào. Đợt đầu có bốn vùng. Thẻ trạng thái hiện giờ, tiệm đang đứng, số Xèng và lối tắt tới hộp thư, tài khoản. Gợi ý hành động hiện phím và nhãn của hành động mà vật gần nhất khai, dùng chung cho máy, sofa, TV, quầy và các vật về sau. Thanh mở ứng dụng là cửa vào chung cho nhân vật, bạn bè, chat, hộp thư, cài đặt. Thanh theo trạng thái đổi theo việc người chơi đang làm, ví dụ đang ngồi máy thì có giờ thuê còn lại và nút kết thúc phiên. Vùng nào hiện tuỳ trạng thái người chơi; thông báo nhanh có vùng riêng, không che vùng khác ở màn 390px. Người chơi thu gọn hoặc mở rộng từng vùng ngay trên vùng đó, ẩn được các vùng không thiết yếu, và bật chế độ ẩn toàn bộ HUD để chụp ảnh hoặc trình diễn; gợi ý hành động không ẩn được khi còn vật để tương tác, thanh theo trạng thái không ẩn được khi đang thuê máy. Trạng thái mở, gọn, ẩn của từng vùng được nhớ trên thiết bị. Bản đồ nhỏ và theo dõi nhiệm vụ không thuộc đợt đầu. Theo ADR-0070.
+
+Nguồn: `team-decision`
+
+### REQ-072: Bảng cài đặt người chơi theo nhóm
+
+Người chơi mở bảng Cài đặt trong lúc chơi, game vẫn chạy phía sau. Bảng chia theo nhóm; đợt đầu có Đồ hoạ và Giao diện, các nhóm Âm thanh, Điều khiển và các nhóm của REQ-065 gắn vào cùng khung khi có tính năng. Mỗi cài đặt có nhãn, mô tả ngắn và ô điều khiển hợp với kiểu giá trị của nó. Thay đổi áp ngay, không có nút Lưu; thay đổi có thể làm khó thao tác tiếp thì cho hoàn tác. Mỗi nhóm có khôi phục mặc định. Cài đặt lưu trên thiết bị, trừ những cài đặt REQ-065 lưu theo tài khoản; giá trị lưu hỏng hoặc không còn hợp lệ thì dùng mặc định. Bảng dùng được trên màn 390px. Theo ADR-0071.
+
+Nguồn: `team-decision`
+
+### REQ-073: Thư viện hành động nhân vật và cảnh duyệt
+
+Thư viện 3D có một danh mục dùng chung để nhóm kiểm duyệt hành động và biểu cảm của nhân vật. Danh mục bao quát di chuyển, lên xuống bậc và phương tiện, mở đóng cửa, thao tác bàn máy, giao tiếp, nhận cầm đặt đồ, ăn uống, khu chờ, quầy phục vụ, console và billiard. Mỗi hành động có mã ổn định, nguồn tài sản, nhân vật và vật thể phù hợp, cảnh đối chiếu, lỗi cần sửa và trạng thái duyệt. Người duyệt phát, tạm dừng, soi từng khung hình và xem nhiều góc. Hành động chỉ sẵn sàng tích hợp sau khi đạt kiểm kỹ thuật và được duyệt bằng mắt trong cảnh sử dụng với bằng chứng kèm theo. Việc tích hợp hành động vào gameplay, đồng bộ phòng, quyền vận hành và giao dịch tuân theo các yêu cầu nghiệp vụ tương ứng.
+
+Nguồn: `team-decision`
+
+### REQ-074: Giao diện và thoại NPC đa ngôn ngữ trên Web 3D và PWA
+
+Người chơi dùng Web 3D và PWA bằng Tiếng Việt hoặc English. Trong Cài đặt của HUD, họ đổi ngôn ngữ giao diện và giọng thoại NPC, bật hoặc tắt phụ đề. Giao diện đổi khi gói chữ sẵn sàng và giữ cảnh, kết nối phòng cùng phiên đang chơi. Gói ngôn ngữ và clip thoại tải theo nhu cầu. Giọng mặc định theo giao diện và có thể chọn riêng. Phụ đề mặc định bật và theo giao diện. Câu đang phát giữ giọng đã bắt đầu, câu tiếp theo dùng lựa chọn mới. Mốc đầu có một lời chào NPC cố định được thu bằng cả hai ngôn ngữ trong một tiệm mẫu. Lựa chọn nhớ trên thiết bị theo REQ-072. Trang báo mất mạng của PWA dùng lựa chọn đã lưu khi đọc được. Vòng đời gói và cách thêm ngôn ngữ theo ADR-0072.
 
 Nguồn: `team-decision`

@@ -1,6 +1,6 @@
 import * as AccordionPrimitive from '@radix-ui/react-accordion';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { type HTMLAttributes, type ReactElement, type ReactNode } from 'react';
+import { useId, type HTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { IconButton } from './actions.tsx';
 import { Icon } from './icon.tsx';
 import { useLayerContainer } from './layer.ts';
@@ -124,45 +124,44 @@ export type TableProps<Row> = TableVariants &
 export function Table<Row>(props: TableProps<Row>) {
   const { data, rest } = splitVariants(props, VARIANTS.Table, { density: 'comfortable' });
   const { caption, columns, rows, rowKey, empty, className, ...native } = rest as TableProps<Row>;
+  const captionId = useId();
   return (
-    <div
-      {...native}
-      className={classNames('nv-shape nv-table', className)}
-      data-shape="bevel-all"
-      data-cut="sm"
-      {...data}
-    >
-      <table className="nv-table__grid">
-        <caption className="nv-table__caption">{caption}</caption>
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column.key} scope="col" data-align={column.align}>
-                {column.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
+    <div {...native} className={classNames('nv-table', className)} {...data}>
+      <p id={captionId} className="nv-table__caption">
+        {caption}
+      </p>
+      <div className="nv-shape nv-table__frame" data-shape="bevel-all" data-cut="sm">
+        <table className="nv-table__grid" aria-labelledby={captionId}>
+          <thead>
             <tr>
-              <td className="nv-table__empty" colSpan={columns.length}>
-                {empty}
-              </td>
+              {columns.map((column) => (
+                <th key={column.key} scope="col" data-align={column.align}>
+                  {column.header}
+                </th>
+              ))}
             </tr>
-          ) : (
-            rows.map((row) => (
-              <tr key={rowKey(row)}>
-                {columns.map((column) => (
-                  <td key={column.key} data-align={column.align}>
-                    {column.cell(row)}
-                  </td>
-                ))}
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td className="nv-table__empty" colSpan={columns.length}>
+                  {empty}
+                </td>
               </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+            ) : (
+              rows.map((row) => (
+                <tr key={rowKey(row)}>
+                  {columns.map((column) => (
+                    <td key={column.key} data-align={column.align}>
+                      {column.cell(row)}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -202,5 +201,44 @@ export function Breadcrumb({ label, items, className }: BreadcrumbProps) {
         })}
       </ol>
     </nav>
+  );
+}
+
+export type SettingRowIds = { labelId: string; descriptionId?: string };
+
+export type SettingRowProps = Omit<HTMLAttributes<HTMLDivElement>, 'style' | 'children'> & {
+  label: ReactNode;
+  description?: ReactNode;
+  control: ReactNode | ((ids: SettingRowIds) => ReactNode);
+};
+
+export function SettingRow({ label, description, control, className, ...native }: SettingRowProps) {
+  const id = useId();
+  const ids: SettingRowIds = {
+    labelId: `${id}-label`,
+    descriptionId: description === undefined ? undefined : `${id}-description`,
+  };
+  return (
+    <div
+      role="group"
+      aria-labelledby={ids.labelId}
+      aria-describedby={ids.descriptionId}
+      {...native}
+      className={classNames('nv-setting-row', className)}
+    >
+      <div className="nv-setting-row__text">
+        <span className="nv-setting-row__label" id={ids.labelId}>
+          {label}
+        </span>
+        {description !== undefined && (
+          <span className="nv-setting-row__description" id={ids.descriptionId}>
+            {description}
+          </span>
+        )}
+      </div>
+      <div className="nv-setting-row__control">
+        {typeof control === 'function' ? control(ids) : control}
+      </div>
+    </div>
   );
 }

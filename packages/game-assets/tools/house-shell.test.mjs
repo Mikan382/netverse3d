@@ -14,20 +14,22 @@ const content = ['street-parts', 'house-shell'].every(
   (name) => !isLfsPointer(readFileSync(new URL(`exported/${name}.glb`, root))),
 );
 
-function geometry(block) {
+function geometry(block, lot = null) {
   const kits = new Map();
-  return housePlan(block).flatMap(({ kit, part, position, yaw }) => {
-    if (!kits.has(kit)) {
-      const buffer = readFileSync(new URL(`exported/${kit}.glb`, root));
-      kits.set(kit, { gltf: readGlb(buffer), bin: readGlbBinary(buffer) });
-    }
-    const { gltf, bin } = kits.get(kit);
-    const triangles = partTriangles(gltf, bin, part);
-    assert.ok(triangles.length, `Missing model geometry: ${kit}/${part}`);
-    return placeTriangles(triangles, position, yaw).map((points) =>
-      points.map((point) => new THREE.Vector3(...point)),
-    );
-  });
+  return housePlan(block)
+    .filter((item) => lot === null || item.lot === lot)
+    .flatMap(({ kit, part, position, yaw }) => {
+      if (!kits.has(kit)) {
+        const buffer = readFileSync(new URL(`exported/${kit}.glb`, root));
+        kits.set(kit, { gltf: readGlb(buffer), bin: readGlbBinary(buffer) });
+      }
+      const { gltf, bin } = kits.get(kit);
+      const triangles = partTriangles(gltf, bin, part);
+      assert.ok(triangles.length, `Missing model geometry: ${kit}/${part}`);
+      return placeTriangles(triangles, position, yaw).map((points) =>
+        points.map((point) => new THREE.Vector3(...point)),
+      );
+    });
 }
 
 function hit(triangles, origin, direction) {
@@ -113,6 +115,51 @@ test(
                 hit(triangles, [x, floors * STOREY_HEIGHT + 5, z], [0, -1, 0]) < 5,
                 'Missing roof coverage',
               );
+        }
+  },
+);
+
+test('căn góc xoay riêng về west không chồng mặt với nhà giữa', { skip: !content }, () => {
+  const block = structuredClone(HOUSE_EXAMPLE_BLOCK);
+  block.lots.at(-1).facing = 'west';
+  const measurements = measureHouses(block);
+  assert.deepEqual(measurements.overlaps, []);
+  const triangles = geometry(block);
+  for (const z of [-5.9, 1.9])
+    assert.ok(hit(triangles, [2.1, 1.9, z < 0 ? -12 : 8], [0, 0, z < 0 ? 1 : -1]) < 6.01);
+  for (const x of [2.1, 4, 9.9]) assert.ok(hit(triangles, [x, 8, -2], [0, -1, 0]) < 4.2);
+});
+
+test(
+  'căn góc khác hướng, số tầng và mái không xuyên mối giáp với nhà giữa',
+  { skip: !content },
+  () => {
+    for (const facing of ['south', 'north', 'east', 'west'])
+      for (const floors of [1, 2, 3])
+        for (const roof of ['a', 'b']) {
+          const block = structuredClone(HOUSE_EXAMPLE_BLOCK);
+          const corner = block.lots.at(-1);
+          corner.facing = facing;
+          corner.storeys = Array(floors - 1).fill('a');
+          corner.roof = roof;
+          assert.deepEqual(measureHouses(block).overlaps, [], `${facing}/${floors}/${roof}`);
+          const triangles = geometry(block, 'corner');
+          for (const z of [-5.9, 1.9])
+            assert.ok(
+              hit(
+                triangles,
+                [2.1, (floors - 0.5) * STOREY_HEIGHT, z < 0 ? -12 : 8],
+                [0, 0, z < 0 ? 1 : -1],
+              ) < 6.01,
+              `${facing}/${floors}/${roof}: missing joined exterior`,
+            );
+          for (const x of [2.1, 4, 9.9])
+            assert.ok(
+              hit(triangles, [x, floors * STOREY_HEIGHT + 5, -2], [0, -1, 0]) < 5,
+              `${facing}/${floors}/${roof}: missing joined roof`,
+            );
+          if (facing === 'west' && floors === 3)
+            assert.ok(hit(triangles, [-20, 9.5, -2], [1, 0, 0]) < 22.01);
         }
   },
 );

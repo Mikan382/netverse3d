@@ -26,6 +26,14 @@ export const HOUSE_EXAMPLE_BLOCK = {
   ],
 };
 
+export const HOUSE_CORNER_BLOCK = {
+  ...HOUSE_EXAMPLE_BLOCK,
+  id: 'house-corner-west',
+  lots: HOUSE_EXAMPLE_BLOCK.lots.map((lot) =>
+    lot.id === 'corner' ? { ...lot, facing: 'west' } : lot,
+  ),
+};
+
 const storeysOf = (lot, block) => lot.storeys ?? [block.variants?.storey ?? 'a'];
 const occupied = (lot) => lot.kind !== 'empty';
 const variantFor = (left, right) => (left ? (right ? 'a' : 'c') : right ? 'b' : 'd');
@@ -47,7 +55,7 @@ export function housePlan(block) {
     const roof = lot.roof ?? block.variants?.roof ?? 'a';
     const floors = storeys.length + 1;
     const origin = centre.map((value, axis) => value - (outward[axis] * HOUSE_WALL_DEPTH) / 2);
-    const neighbourFloors = (side) => {
+    const neighbourFloors = (direction) => {
       const own = centres.get(lot.id);
       const neighbour = lots.find(
         (other) =>
@@ -55,14 +63,14 @@ export function housePlan(block) {
           centres
             .get(other.id)
             .every(
-              (value, axis) =>
-                Math.abs(value - own[axis] - along[axis] * side * HOUSE_WIDTH) < 1e-6,
+              (value, axis) => Math.abs(value - own[axis] - direction[axis] * HOUSE_WIDTH) < 1e-6,
             ),
       );
       return neighbour ? storeysOf(neighbour, block).length + 1 : 0;
     };
-    const left = neighbourFloors(-1),
-      right = neighbourFloors(1);
+    const left = neighbourFloors(along.map((value) => -value)),
+      right = neighbourFloors(along),
+      joinedFront = neighbourFloors(outward) > 0;
     const place = (kit, slot, variant, height, offset = 0) => ({
       kit,
       slot,
@@ -75,20 +83,24 @@ export function housePlan(block) {
       yaw,
       lot: lot.id,
     });
-    const front = [-STREET_CELL / 2, STREET_CELL / 2].flatMap((offset) => [
-      place('street-parts', 'shopfront', block.variants?.shopfront ?? 'a', 0, offset),
-      ...storeys.map((variant, index) =>
-        place('street-parts', 'storey', variant, STOREY_HEIGHT * (index + 1), offset),
-      ),
-      place('street-parts', 'roof', roof, STOREY_HEIGHT * floors, offset),
-    ]);
+    const front = joinedFront
+      ? []
+      : [-STREET_CELL / 2, STREET_CELL / 2].flatMap((offset) => [
+          place('street-parts', 'shopfront', block.variants?.shopfront ?? 'a', 0, offset),
+          ...storeys.map((variant, index) =>
+            place('street-parts', 'storey', variant, STOREY_HEIGHT * (index + 1), offset),
+          ),
+          place('street-parts', 'roof', roof, STOREY_HEIGHT * floors, offset),
+        ]);
     return [
       ...front,
       ...Array.from({ length: floors }, (_, index) =>
         place(
           'house-shell',
           'house_body',
-          variantFor(index >= left, index >= right),
+          String.fromCharCode(
+            variantFor(index >= left, index >= right).charCodeAt(0) + (joinedFront ? 4 : 0),
+          ),
           STOREY_HEIGHT * index,
         ),
       ),
@@ -96,7 +108,8 @@ export function housePlan(block) {
         'house-shell',
         'house_roof',
         String.fromCharCode(
-          variantFor(floors > left, floors > right).charCodeAt(0) + (roof === 'b' ? 4 : 0),
+          variantFor(floors > left, floors > right).charCodeAt(0) +
+            (joinedFront ? 8 : roof === 'b' ? 4 : 0),
         ),
         STOREY_HEIGHT * floors,
       ),

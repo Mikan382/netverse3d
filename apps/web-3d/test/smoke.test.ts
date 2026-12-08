@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { consoleErrorsOf, findChrome, launchChrome, sleep } from '../../../scripts/browser/cdp.mjs';
 import { identityCalls, serveIdentityFixture } from './identity-fixture.ts';
 import { deliverFixtureNotice, serveInboxFixture } from './inbox-fixture.ts';
+import { HUD_ZONE_NAMES, zoneStates, type PlayerMode } from '../src/ui/hud-zones.ts';
 
 type StageState = Record<string, string>;
 
@@ -43,6 +44,12 @@ let origin = '';
 let workerRevision = 1;
 let apiRequests = 0;
 let disconnectHome = false;
+let languageUnavailable = false;
+let failedLanguageRequests = 0;
+let englishUnavailable = false;
+let englishDelay: Promise<void> | null = null;
+const ENGLISH_PACK_TEXT = 'The room did not respond. Try again in a moment.';
+const VIETNAMESE_PACK_TEXT = 'Phòng chưa phản hồi yêu cầu của bạn.';
 
 function fileFor(pathname: string): string | null {
   const clean = pathname.split('?')[0] ?? '/';
@@ -83,8 +90,34 @@ before(async () => {
         .end(`${readFileSync(file, 'utf8')}\n/* test revision ${workerRevision} */`);
       return;
     }
-    response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
-    createReadStream(file).pipe(response);
+    if (languageUnavailable && pathname?.startsWith('/_next/static/') && file.endsWith('.js')) {
+      if (readFileSync(file, 'utf8').includes(VIETNAMESE_PACK_TEXT)) {
+        failedLanguageRequests += 1;
+        response.writeHead(503, { 'Cache-Control': 'no-store' }).end();
+        return;
+      }
+    }
+    const sendFile = () => {
+      if (response.destroyed) return;
+      response.writeHead(200, {
+        'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+      });
+      createReadStream(file).pipe(response);
+    };
+    if (
+      (englishUnavailable || englishDelay) &&
+      pathname?.startsWith('/_next/static/') &&
+      file.endsWith('.js') &&
+      readFileSync(file, 'utf8').includes(ENGLISH_PACK_TEXT)
+    ) {
+      if (englishUnavailable) {
+        response.writeHead(503, { 'Cache-Control': 'no-store' }).end();
+      } else {
+        void englishDelay?.then(sendFile);
+      }
+      return;
+    }
+    sendFile();
   });
   await new Promise<void>((ready) => server?.listen(0, '127.0.0.1', ready));
   const address = server.address();
@@ -100,7 +133,27 @@ type BrowserSession = Awaited<ReturnType<typeof launchChrome>> & {
   waitFor(expression: string, timeout?: number): Promise<void>;
 };
 
-const HUD_PANEL = `document.querySelector('[data-hud-stat]')?.closest('[role="status"]')`;
+const STATUS_CARD = `document.querySelector('[data-status-card]')`;
+const DEBUG_PANEL = `document.querySelector('[data-hud-stat]')?.closest('[role="status"]')`;
+const DEBUG_CONTROLS = [
+  '[data-hud-stat="fps"]',
+  '[data-hud-stat="calls"]',
+  '[data-hud-stat="triangles"]',
+  '[data-hud-shop]',
+  '[data-hud-quality]',
+  '[data-hud-contact-shadows]',
+];
+const MEASURED_STAGE_ATTRIBUTES = [
+  'ready',
+  'face',
+  'recipe',
+  'lighting',
+  'rebuilds',
+  'frames',
+  'restored',
+  'quality',
+  'roomAvailable',
+];
 const SEAT_DESKTOP = `document.querySelector('[data-seat-desktop]')`;
 const DESKTOP_RESTORE = `document.querySelector('[data-desktop-restore]')`;
 const PWA_BUTTON = `[...document.querySelectorAll('button')].find((button) => /^(Cài ứng dụng|Cập nhật ứng dụng)$/.test(button.textContent?.trim() ?? ''))`;
@@ -170,7 +223,16 @@ function browserReady(context: TestContext, needsModels = true): boolean {
   return true;
 }
 
-const KEY_CODES: Record<string, number> = { Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40 };
+const KEY_CODES: Record<string, number> = {
+  Tab: 9,
+  Enter: 13,
+  Escape: 27,
+  ' ': 32,
+  ArrowLeft: 37,
+  ArrowUp: 38,
+  ArrowRight: 39,
+  ArrowDown: 40,
+};
 
 async function pressKey(browser: BrowserSession, code: string, key: string, hold = 40) {
   const keyCode = KEY_CODES[key] ?? key.toUpperCase().charCodeAt(0);
@@ -283,17 +345,16 @@ async function walkToNearbySeat(browser: BrowserSession) {
   );
 }
 
-async function walkAwayFromSeat(browser: BrowserSession, seatId: string) {
+async function walkAwayFromSeat(browser: BrowserSession, seatId?: string) {
   const nearbySeat = `document.querySelector('#stage')?.dataset.nearbySeat`;
-  const leftSeat = `${nearbySeat} !== ${JSON.stringify(seatId)}`;
+  const leftSeat = seatId ? `${nearbySeat} !== ${JSON.stringify(seatId)}` : `!${nearbySeat}`;
   for (const route of SEAT_ROUTES) {
     if (await browser.evaluate<boolean>(`Boolean(${leftSeat})`)) break;
     await pressKeysUntil(browser, route, leftSeat);
     await sleep(120);
     if (await browser.evaluate<boolean>(`Boolean(${leftSeat})`)) break;
   }
-  const currentSeat = await browser.evaluate<string>(nearbySeat);
-  assert.notEqual(currentSeat, seatId, `vẫn còn trong tầm của ${seatId}`);
+  assert.equal(await browser.evaluate<boolean>(leftSeat), true, 'nhân vật vẫn trong tầm máy');
 }
 
 test('bản xuất tĩnh có sẵn trước khi thử', () => {
@@ -301,6 +362,98 @@ test('bản xuất tĩnh có sẵn trước khi thử', () => {
     existsSync(join(OUT, 'index.html')),
     'thiếu out/index.html: chạy pnpm --filter @netverse/web-3d build trước',
   );
+});
+
+test('bản xuất Việt chỉ tải một gói ngôn ngữ', async (context) => {
+  if (!browserReady(context, false)) return;
+  if (!readFileSync(join(OUT, 'index.html'), 'utf8').includes('<html lang="vi">')) {
+    context.skip('ca này cần bản xuất dùng tiếng Việt');
+    return;
+  }
+  const browser = await launchChrome({ width: 390, height: 844 });
+  try {
+    await browser.openPage(origin);
+    await browser.waitFor(
+      "document.querySelector('#gl')?.getAttribute('aria-label') === 'Tiệm net 3D'",
+      PAGE_TIMEOUT,
+    );
+    const requests = (await browser.evaluate(
+      "performance.getEntriesByType('resource').map((resource) => new URL(resource.name).pathname)",
+    )) as string[];
+    const scripts = requests.filter(
+      (url) => url.startsWith('/_next/static/') && url.endsWith('.js'),
+    );
+    const responses = scripts.map((url) => readFileSync(join(OUT, url), 'utf8'));
+    assert.equal(responses.filter((text) => text.includes(VIETNAMESE_PACK_TEXT)).length, 1);
+    assert.equal(
+      responses.some((text) => text.includes('The room did not respond. Try again in a moment.')),
+      false,
+    );
+  } finally {
+    await browser.close();
+  }
+});
+
+test('thử lại gói chữ sau lỗi mạng ngay trên cùng trang', async (context) => {
+  if (!browserReady(context, false)) return;
+  if (!readFileSync(join(OUT, 'index.html'), 'utf8').includes('<html lang="vi">')) {
+    context.skip('ca này cần bản xuất dùng tiếng Việt');
+    return;
+  }
+  const browser = await launchChrome({ width: 390, height: 844 });
+  const before = failedLanguageRequests;
+  try {
+    languageUnavailable = true;
+    await browser.openPage(origin);
+    await browser.waitFor(
+      "document.querySelector('main [role=alert]')?.textContent.includes('Chưa tải được ngôn ngữ.')",
+      PAGE_TIMEOUT,
+    );
+    assert.ok(failedLanguageRequests > before);
+    const navigation = await browser.evaluate('performance.timeOrigin');
+    languageUnavailable = false;
+    await browser.evaluate("document.querySelector('main button')?.click()");
+    await browser.waitFor(
+      "document.querySelector('#gl')?.getAttribute('aria-label') === 'Tiệm net 3D'",
+      PAGE_TIMEOUT,
+    );
+    assert.equal(await browser.evaluate('performance.timeOrigin'), navigation);
+  } finally {
+    languageUnavailable = false;
+    await browser.close();
+  }
+});
+
+test('locale giả giữ thao tác và chiều ngang HUD ở 390px', async (context) => {
+  if (!browserReady(context, false)) return;
+  if (!readFileSync(join(OUT, 'index.html'), 'utf8').includes('<html lang="qps-ploc">')) {
+    context.skip('ca này cần NETVERSE_LOCALE_PREVIEW=1 lúc build');
+    return;
+  }
+  const browser = await launchChrome({ width: 390, height: 844 });
+  try {
+    await browser.openPage(origin);
+    await browser.waitFor(
+      "document.querySelector('[data-hud-quality]')?.textContent.includes('⟦')",
+      PAGE_TIMEOUT,
+    );
+    assert.equal(
+      await browser.evaluate(
+        'document.documentElement.scrollWidth === 390 && document.documentElement.clientWidth === 390',
+      ),
+      true,
+    );
+    await browser.evaluate(`(() => {
+      const account = document.querySelector('button[aria-haspopup="dialog"]');
+      if (account?.getBoundingClientRect().right > 390) throw new Error('Account button overflows the viewport');
+      account?.click();
+    })()`);
+    await browser.waitFor("document.querySelector('#account-title')?.textContent.startsWith('⟦')");
+    const screenshot = process.env.NETVERSE_LOCALE_SCREENSHOT;
+    if (screenshot) await browser.screenshot(screenshot);
+  } finally {
+    await browser.close();
+  }
 });
 
 test('trang thử có canvas và nhân vật có mặt, không lỗi console', async (context) => {
@@ -318,11 +471,60 @@ test('trang thử có canvas và nhân vật có mặt, không lỗi console', a
   assert.deepEqual(page.consoleErrors, []);
 });
 
+test('bản build không có ?debug ẩn bảng gỡ lỗi nhưng cảnh vẫn giữ thuộc tính data để đo', async (context) => {
+  if (!browserReady(context)) return;
+  let shown: string[] = [];
+  let debugPanel = true;
+  const page = await renderPage(
+    '/?quality=low&measure=1',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+    async (browser) => {
+      await sleep(500);
+      shown = await browser.evaluate<string[]>(
+        `${JSON.stringify(DEBUG_CONTROLS)}.filter((selector) => document.querySelector(selector))`,
+      );
+      debugPanel = await browser.evaluate<boolean>(`Boolean(${DEBUG_PANEL})`);
+    },
+  );
+  assert.deepEqual(shown, [], 'bản build production hiện điều khiển gỡ lỗi');
+  assert.equal(debugPanel, false);
+  assert.doesNotMatch(page.dom, /data-hud-frame-metrics/);
+  for (const name of MEASURED_STAGE_ATTRIBUTES) {
+    assert.notEqual(page.state[name], undefined, `thiếu data của cảnh: ${name}`);
+  }
+  assert.equal(page.attribute('quality'), 'low');
+  assert.ok(Number(page.attribute('frames')) >= 1);
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+test('URL có ?debug hiện bảng gỡ lỗi như cũ trên bản build', async (context) => {
+  if (!browserReady(context)) return;
+  let shown: string[] = [];
+  let metrics = false;
+  const page = await renderPage(
+    '/?quality=low&measure=1&debug',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+    async (browser) => {
+      await browser.waitFor(`Boolean(${DEBUG_PANEL})`);
+      shown = await browser.evaluate<string[]>(
+        `${JSON.stringify(DEBUG_CONTROLS)}.filter((selector) => document.querySelector(selector))`,
+      );
+      metrics = await browser.evaluate<boolean>(
+        `Boolean(document.querySelector('[data-hud-frame-metrics]'))`,
+      );
+    },
+  );
+  assert.deepEqual(shown, DEBUG_CONTROLS);
+  assert.equal(metrics, true);
+  assert.equal(page.attribute('quality'), 'low');
+  assert.deepEqual(page.consoleErrors, []);
+});
+
 test('HUD không xê dịch khi số FPS đổi số chữ số', async (context) => {
   if (!browserReady(context)) return;
   let positions: number[] = [];
   await renderPage(
-    '/',
+    '/?debug',
     (state) => state.ready === 'true' && Number(state.frames) >= 1,
     async (browser) => {
       positions = await browser.evaluate<number[]>(`(() => {
@@ -343,7 +545,7 @@ test('công tắc bóng tiếp đất tắt và bật lại các lượt vẽ tr
   if (!browserReady(context)) return;
   const browser = await launchChrome({ width: 1280, height: 720 });
   try {
-    await browser.openPage(`${origin}/?quality=low`);
+    await browser.openPage(`${origin}/?quality=low&debug`);
     await browser.waitFor(
       "document.querySelector('#stage')?.dataset.ready === 'true'",
       PAGE_TIMEOUT,
@@ -418,7 +620,7 @@ test('chế độ đo xuất phân vị sau 30 giây và đặt lại khi tắt 
   if (!browserReady(context)) return;
   const browser = await launchChrome({ width: 1280, height: 720 });
   try {
-    await browser.openPage(`${origin}/?quality=low&measure=1`);
+    await browser.openPage(`${origin}/?quality=low&measure=1&debug`);
     await browser.waitFor(
       "document.querySelector('#stage')?.dataset.ready === 'true'",
       PAGE_TIMEOUT,
@@ -480,7 +682,7 @@ test('đổi tiệm cập nhật preset ánh sáng theo cả hai chiều', async
   if (!browserReady(context)) return;
   const browser = await launchChrome({ width: 1280, height: 720 });
   try {
-    await browser.openPage(origin);
+    await browser.openPage(`${origin}/?debug`);
     const waitForStage = async (settled: (state: StageState) => boolean) => {
       let state: StageState = {};
       const deadline = Date.now() + PAGE_TIMEOUT;
@@ -753,7 +955,7 @@ test('bóng tiếp đất vẫn bật tắt khi nhân vật đã ngồi', async 
   }
   if (!browserReady(context)) return;
   const page = await renderPage(
-    '/?quality=low',
+    '/?quality=low&debug',
     (state) => state.ready === 'true' && Number(state.frames) >= 1,
     async (browser) => {
       await browser.waitFor(
@@ -889,7 +1091,7 @@ test('thuê miễn phí cần xác nhận, đồng hồ chạy và kết thúc t
         'Enter khi nút Hủy đang được focus phải huỷ xác nhận',
       );
       assert.equal(
-        await browser.evaluate<boolean>(`Boolean(document.querySelector('[data-seated="true"]'))`),
+        await browser.evaluate<boolean>(`Boolean(document.querySelector('[data-session-bar]'))`),
         false,
       );
       await pressKey(browser, 'KeyE', 'e');
@@ -925,7 +1127,9 @@ test('thuê miễn phí cần xác nhận, đồng hồ chạy và kết thúc t
         1,
         'Enter trên nút Thuê phải gửi đúng một lần qua form',
       );
-      await browser.waitFor(`document.querySelector('[data-seated="true"]')`);
+      await browser.waitFor(
+        `document.querySelector('[data-zone="state-bar"]:not([hidden]) [data-session-bar]')`,
+      );
       await browser.waitFor(`document.querySelector('[data-session-timer]')`);
       assert.equal(
         await browser.evaluate<string>(`document.querySelector('#stage')?.dataset.seatReady ?? ''`),
@@ -1052,7 +1256,7 @@ test('thuê miễn phí cần xác nhận, đồng hồ chạy và kết thúc t
       assert.equal(mobileLayout.pwaPresent, true);
       assert.equal(mobileLayout.pwaOverlapArea, 0);
       assert.equal(
-        await overlapArea(browser, SEAT_DESKTOP, HUD_PANEL),
+        await overlapArea(browser, SEAT_DESKTOP, STATUS_CARD),
         0,
         'bảng desktop che HUD ở khổ 390px',
       );
@@ -1060,19 +1264,30 @@ test('thuê miễn phí cần xác nhận, đồng hồ chạy và kết thúc t
       await pressKey(browser, 'Escape', 'Escape');
       await browser.waitFor(`document.querySelector('[data-desktop-restore]')`);
       const minimizedBounds = await browser.evaluate<{
+        insideStateBar: boolean;
         left: number;
         right: number;
         height: number;
       }>(
         `(() => {
-          const bounds = document.querySelector('[data-desktop-restore]')?.getBoundingClientRect();
-          return { left: bounds?.left ?? -1, right: bounds?.right ?? -1, height: bounds?.height ?? 0 };
+          const restore = document.querySelector('[data-desktop-restore]');
+          const bounds = restore?.getBoundingClientRect();
+          return {
+            insideStateBar: Boolean(restore?.closest('[data-zone="state-bar"]')),
+            left: bounds?.left ?? -1,
+            right: bounds?.right ?? -1,
+            height: bounds?.height ?? 0,
+          };
         })()`,
       );
-      assert.ok(minimizedBounds.left >= mobileLayout.width / 2);
+      assert.ok(
+        minimizedBounds.insideStateBar,
+        'nút mở lại màn hình máy nằm trong thanh theo trạng thái',
+      );
+      assert.ok(minimizedBounds.left >= 0 && minimizedBounds.right <= mobileLayout.width);
       assert.ok(minimizedBounds.height >= 44);
       assert.equal(
-        await overlapArea(browser, DESKTOP_RESTORE, HUD_PANEL),
+        await overlapArea(browser, DESKTOP_RESTORE, STATUS_CARD),
         0,
         'nút mở lại che HUD ở khổ 390px',
       );
@@ -1095,7 +1310,7 @@ test('thuê miễn phí cần xác nhận, đồng hồ chạy và kết thúc t
         );
         assert.ok(desktopBottom <= height, `bảng desktop tràn khỏi màn hình ở khổ ${size}`);
         assert.equal(
-          await overlapArea(browser, SEAT_DESKTOP, HUD_PANEL),
+          await overlapArea(browser, SEAT_DESKTOP, STATUS_CARD),
           0,
           `bảng desktop che HUD ở khổ ${size}`,
         );
@@ -1154,6 +1369,90 @@ test('thuê miễn phí cần xác nhận, đồng hồ chạy và kết thúc t
       await browser.evaluate(
         `([...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Hủy'))?.click()`,
       );
+    },
+  );
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+const CONTEXT_ZONE = `document.querySelector('[data-zone="context-action"]')`;
+const RENTAL_DIALOG = `document.querySelector('[data-rental-confirmation][role="dialog"]')`;
+
+test('đứng gần máy thấy gợi ý trong vùng gợi ý hành động, chạm vào gợi ý thì hỏi thuê, rời xa thì vùng ẩn và E không làm gì, đang gõ chữ thì E không bị bắt', async (context) => {
+  if (process.env.NEXT_PUBLIC_ROOM !== 'fake') {
+    context.skip('cần bản build development với room giả');
+    return;
+  }
+  if (!browserReady(context)) return;
+  const page = await renderPage(
+    '/',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+    async (browser) => {
+      await browser.waitFor(`document.querySelector('#stage')?.dataset.roomAvailable === 'true'`);
+      await walkAwayFromSeat(browser);
+      await browser.waitFor(`${CONTEXT_ZONE}.hidden`);
+      await walkToNearbySeat(browser);
+      await browser.waitFor(
+        `!${CONTEXT_ZONE}.hidden && ${CONTEXT_ZONE}.querySelector('[data-context-action]')`,
+      );
+      const shown = await browser.evaluate<{
+        seat: string;
+        nearby: string;
+        prompts: number;
+        inZone: boolean;
+      }>(`(() => {
+        const prompts = [...document.querySelectorAll('[data-context-action]')];
+        return {
+          seat: prompts[0]?.getAttribute('data-seat') ?? '',
+          nearby: document.querySelector('#stage')?.dataset.nearbySeat ?? '',
+          prompts: prompts.length,
+          inZone: prompts.every((prompt) => ${CONTEXT_ZONE}.contains(prompt)),
+        };
+      })()`);
+      assert.deepEqual(shown, {
+        seat: shown.nearby,
+        nearby: shown.nearby,
+        prompts: 1,
+        inZone: true,
+      });
+      assert.match(await browser.evaluate<string>(`${CONTEXT_ZONE}.textContent`), /E/);
+
+      await browser.evaluate(`(() => {
+        const field = document.createElement('input');
+        field.id = 'typing-probe';
+        field.style.position = 'fixed';
+        field.style.inset = '0 auto auto 0';
+        document.body.append(field);
+        field.focus({ preventScroll: true });
+      })()`);
+      await pressKey(browser, 'KeyE', 'e');
+      await sleep(400);
+      assert.equal(await browser.evaluate<boolean>(`Boolean(${RENTAL_DIALOG})`), false);
+      await browser.evaluate(`document.querySelector('#typing-probe')?.remove()`);
+      await browser.send('Page.bringToFront');
+      await browser.waitFor(`document.visibilityState === 'visible'`);
+
+      await browser.send('Emulation.setTouchEmulationEnabled', {
+        enabled: true,
+        maxTouchPoints: 1,
+      });
+      const actionButton = `${CONTEXT_ZONE}.querySelector('[data-context-action] button')`;
+      await browser.waitFor(`${actionButton}?.checkVisibility()`);
+      const point = await browser.evaluate<{ x: number; y: number }>(`(() => {
+        const box = ${actionButton}.getBoundingClientRect();
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      })()`);
+      await browser.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await browser.waitFor(`Boolean(${RENTAL_DIALOG})`);
+      await browser.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      await pressKey(browser, 'Escape', 'Escape');
+      await browser.waitFor(`!${RENTAL_DIALOG}`);
+
+      await walkAwayFromSeat(browser);
+      await browser.waitFor(`${CONTEXT_ZONE}.hidden`);
+      await pressKey(browser, 'KeyE', 'e');
+      await sleep(400);
+      assert.equal(await browser.evaluate<boolean>(`Boolean(${RENTAL_DIALOG})`), false);
     },
   );
   assert.deepEqual(page.consoleErrors, []);
@@ -1283,7 +1582,7 @@ test('bản PWA cài được, cập nhật theo yêu cầu và báo mất kết
           await overlapArea(
             browser,
             `document.querySelector('[data-notice="app-update"]')`,
-            HUD_PANEL,
+            STATUS_CARD,
           ),
           0,
           `thông báo che HUD ở khổ ${width}×${height}`,
@@ -1313,4 +1612,1275 @@ test('bản PWA cài được, cập nhật theo yêu cầu và báo mất kết
       await browser.waitFor(`document.querySelector('#stage')`);
     },
   );
+});
+
+type ZoneBox = { zone: string; left: number; top: number; right: number; bottom: number };
+
+const HUD_SHOTS = join(ROOT, '..', '..', '.flow', 'handoff', 'hud-zones');
+const HUD_SIZES = [
+  { name: '1440x900', width: 1440, height: 900, mobile: false },
+  { name: '390x844', width: 390, height: 844, mobile: true },
+] as const;
+const RENTAL_SUBMIT = `document.querySelector('[data-rental-confirmation] button[type="submit"]')`;
+
+async function shownZones(browser: BrowserSession) {
+  return browser.evaluate<{ mode: PlayerMode; action: boolean; zones: ZoneBox[] }>(`(() => ({
+    mode: document.querySelector('[data-player-mode]')?.dataset.playerMode ?? '',
+    action: Boolean(document.querySelector('[data-context-action]')),
+    zones: [...document.querySelectorAll('[data-zone]')]
+      .filter((zone) => !zone.hidden)
+      .map((zone) => {
+        const box = zone.getBoundingClientRect();
+        return { zone: zone.dataset.zone, left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+      }),
+  }))()`);
+}
+
+function assertZonesApart(
+  layout: { mode: PlayerMode; action: boolean; zones: ZoneBox[] },
+  width: number,
+  height: number,
+  label: string,
+) {
+  const expected = HUD_ZONE_NAMES.filter(
+    (zone) => zoneStates(layout.mode, { action: layout.action })[zone] !== 'hidden',
+  );
+  assert.deepEqual(
+    layout.zones.map((box) => box.zone).sort(),
+    [...expected].sort(),
+    `${label}: vùng hiện phải khớp bảng trạng thái ${layout.mode}`,
+  );
+  for (const box of layout.zones) {
+    assert.ok(
+      box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height,
+      `${label}: vùng ${box.zone} ra ngoài màn hình ${JSON.stringify(box)}`,
+    );
+  }
+  for (const [index, first] of layout.zones.entries()) {
+    for (const second of layout.zones.slice(index + 1)) {
+      const overlap =
+        Math.max(0, Math.min(first.right, second.right) - Math.max(first.left, second.left)) *
+        Math.max(0, Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top));
+      assert.equal(overlap, 0, `${label}: vùng ${first.zone} đè lên ${second.zone}`);
+    }
+  }
+}
+
+function zoneOf(layout: { zones: ZoneBox[] }, zone: string) {
+  const box = layout.zones.find((candidate) => candidate.zone === zone);
+  assert.ok(box, `thiếu vùng ${zone}`);
+  return box;
+}
+
+async function captureHud(browser: BrowserSession, name: string) {
+  const { data } = (await browser.send('Page.captureScreenshot', {
+    format: 'png',
+    captureBeyondViewport: false,
+  })) as { data: string };
+  mkdirSync(HUD_SHOTS, { recursive: true });
+  writeFileSync(join(HUD_SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
+}
+
+async function rentNearbySeat(browser: BrowserSession) {
+  await browser.waitFor(
+    `document.querySelector('#stage')?.dataset.roomAvailable === 'true'`,
+    PAGE_TIMEOUT,
+  );
+  await walkToNearbySeat(browser);
+  await pressKey(browser, 'KeyE', 'e');
+  await browser.waitFor(RENTAL_SUBMIT);
+  await browser.evaluate(`${RENTAL_SUBMIT}.click()`);
+  await browser.waitFor(`document.querySelector('[data-seat-desktop]')`, PAGE_TIMEOUT);
+}
+
+for (const size of HUD_SIZES) {
+  test(`HUD nằm đúng vùng theo bảng trạng thái, không vùng nào đè nhau ở ${size.name}`, async (context) => {
+    if (!browserReady(context)) return;
+    const build = process.env.NEXT_PUBLIC_ROOM === 'fake' ? 'fake' : 'normal';
+    const page = await renderPage(
+      '/',
+      (state) => state.ready === 'true' && Number(state.frames) >= 1,
+      async (browser) => {
+        await browser.send('Emulation.setDeviceMetricsOverride', {
+          width: size.width,
+          height: size.height,
+          deviceScaleFactor: 1,
+          mobile: size.mobile,
+        });
+        await sleep(400);
+        const walking = await shownZones(browser);
+        assert.equal(walking.mode, 'walking');
+        assertZonesApart(walking, size.width, size.height, `${size.name} đi bộ`);
+        await captureHud(browser, `${build}-${size.name}-walking`);
+        if (build !== 'fake') return;
+
+        await browser.send('Emulation.clearDeviceMetricsOverride');
+        await walkToNearbySeat(browser);
+        await browser.send('Emulation.setDeviceMetricsOverride', {
+          width: size.width,
+          height: size.height,
+          deviceScaleFactor: 1,
+          mobile: size.mobile,
+        });
+        await browser.waitFor(`Boolean(document.querySelector('[data-context-action]'))`);
+        await sleep(400);
+        const nearSeat = await shownZones(browser);
+        assert.equal(nearSeat.action, true);
+        assertZonesApart(nearSeat, size.width, size.height, `${size.name} đứng gần máy`);
+        await captureHud(browser, `${build}-${size.name}-near-seat`);
+
+        const actionZone = `document.querySelector('[data-zone="context-action"]')`;
+        const actionControl = `document.querySelector('[data-hud-control="context-action"]')`;
+        await clickLikePlayer(browser, actionControl);
+        await browser.waitFor(`${actionZone}?.dataset.state === 'compact'`);
+        await clickLikePlayer(browser, actionControl);
+        await browser.waitFor(`${actionZone}?.dataset.state === 'expanded'`);
+        await clickLikePlayer(browser, HIDE_HUD);
+        await browser.waitFor(`${HUD_VISIBILITY}?.dataset.hudHidden === 'true'`);
+        const hiddenNearSeat = await shownZones(browser);
+        assert.deepEqual(
+          hiddenNearSeat.zones.map(({ zone }) => zone),
+          ['context-action'],
+        );
+        assert.equal(hiddenNearSeat.action, true);
+        assert.equal(await browser.evaluate<string>(`${actionZone}?.dataset.state`), 'compact');
+        await captureHud(browser, `${build}-${size.name}-visibility-near-seat`);
+        await clickLikePlayer(browser, `document.querySelector('#stage canvas')`);
+        await browser.waitFor(`${HUD_VISIBILITY}?.dataset.hudHidden === 'false'`);
+
+        await browser.send('Emulation.clearDeviceMetricsOverride');
+        await rentNearbySeat(browser);
+        await browser.send('Emulation.setDeviceMetricsOverride', {
+          width: size.width,
+          height: size.height,
+          deviceScaleFactor: 1,
+          mobile: size.mobile,
+        });
+        await sleep(400);
+        const seated = await shownZones(browser);
+        assert.equal(seated.mode, 'seated');
+        assertZonesApart(seated, size.width, size.height, `${size.name} ngồi máy`);
+        await captureHud(browser, `${build}-${size.name}-seated-screen`);
+
+        await browser.evaluate(`document.querySelector('[data-desktop-minimize]').click()`);
+        await browser.waitFor(`document.querySelector('[data-session-bar]')`);
+        await sleep(200);
+        const renting = await shownZones(browser);
+        assertZonesApart(renting, size.width, size.height, `${size.name} thanh giờ thuê`);
+        assert.ok(
+          await browser.evaluate<boolean>(
+            `Boolean(document.querySelector('[data-zone="state-bar"] [data-session-bar] [data-session-timer]'))`,
+          ),
+          'thanh theo trạng thái hiện giờ thuê còn lại',
+        );
+        await captureHud(browser, `${build}-${size.name}-seated-bar`);
+
+        await browser.evaluate(`${HIDE_HUD}.click()`);
+        await browser.waitFor(`${HUD_VISIBILITY}?.dataset.hudHidden === 'true'`);
+        const hidden = await shownZones(browser);
+        assert.deepEqual(
+          hidden.zones.map(({ zone }) => zone),
+          ['state-bar'],
+        );
+        assert.ok(
+          await browser.evaluate<boolean>(
+            `Boolean(document.querySelector('[data-zone="state-bar"] [data-session-timer]'))`,
+          ),
+          'ẩn toàn bộ vẫn giữ giờ thuê còn lại',
+        );
+        await captureHud(browser, `${build}-${size.name}-visibility-renting`);
+        await clickLikePlayer(browser, `document.querySelector('#stage canvas')`);
+        await browser.waitFor(`${HUD_VISIBILITY}?.dataset.hudHidden === 'false'`);
+        await browser.evaluate(`document.querySelector('[data-end-session]').click()`);
+        await browser.waitFor(`document.querySelector('[data-notice="session-left"]')`);
+        await sleep(400);
+        const noticed = await shownZones(browser);
+        assert.equal(noticed.mode, 'walking');
+        assertZonesApart(noticed, size.width, size.height, `${size.name} có thông báo`);
+        const notices = zoneOf(noticed, 'notices');
+        assert.ok(
+          await browser.evaluate<boolean>(
+            `Boolean(document.querySelector('[data-zone="notices"] [data-notice="session-left"]'))`,
+          ),
+          'thông báo nằm trong vùng notices',
+        );
+        if (size.mobile) {
+          assert.ok(
+            notices.top >= zoneOf(noticed, 'status').bottom,
+            'thông báo nằm dưới thẻ trạng thái',
+          );
+        } else {
+          assert.ok(
+            notices.top >= zoneOf(noticed, 'launcher').bottom,
+            'thông báo nằm dưới thanh ứng dụng',
+          );
+        }
+        await captureHud(browser, `${build}-${size.name}-notice`);
+      },
+    );
+    assert.deepEqual(page.consoleErrors, []);
+  });
+}
+
+const NOTICE_ITEMS = `[...document.querySelectorAll('[data-zone="notices"]:not([hidden]) [data-notice]')]`;
+const DROP_NEXT_SEAT_REQUEST = `(() => {
+  const stringify = JSON.stringify;
+  JSON.stringify = function (value, ...args) {
+    if (value?.kind === 'seat.request') {
+      JSON.stringify = stringify;
+      return stringify({ kind: 'move', sequence: 0, position: { x: 0, y: 0, z: 0 }, yaw: 0 });
+    }
+    return stringify(value, ...args);
+  };
+})()`;
+
+type NoticeLayout = {
+  notices: (ZoneBox & { name: string })[];
+  covered: { notice: string; element: string; text: string }[];
+};
+
+async function noticeLayout(browser: BrowserSession) {
+  return browser.evaluate<NoticeLayout>(`(() => {
+    const box = (element) => {
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      return { left, top, right, bottom };
+    };
+    const shown = (element) => {
+      const { width, height } = element.getBoundingClientRect();
+      return width > 0 && height > 0 && getComputedStyle(element).visibility !== 'hidden';
+    };
+    const hasText = (element) =>
+      [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
+    const notices = ${NOTICE_ITEMS}.map((item) => ({ zone: 'notices', name: item.dataset.notice, ...box(item) }));
+    const hud = [...document.querySelectorAll('[data-zone]:not([hidden]) *')]
+      .filter((element) => !element.closest('.nv-toast-stack'))
+      .filter((element) => element.matches('button, a, input, select, textarea') || hasText(element))
+      .filter(shown);
+    const covered = [];
+    for (const notice of notices) {
+      for (const element of hud) {
+        const other = box(element);
+        const overlap =
+          Math.max(0, Math.min(notice.right, other.right) - Math.max(notice.left, other.left)) *
+          Math.max(0, Math.min(notice.bottom, other.bottom) - Math.max(notice.top, other.top));
+        if (overlap > 0) {
+          covered.push({ notice: notice.name, element: element.outerHTML.slice(0, 80), text: element.textContent.trim().slice(0, 40) });
+        }
+      }
+    }
+    return { notices, covered };
+  })()`);
+}
+
+for (const size of HUD_SIZES) {
+  test(`ba thông báo cùng lúc không che nút hay chữ nào của HUD ở ${size.name}`, async (context) => {
+    if (process.env.NEXT_PUBLIC_ROOM !== 'fake') {
+      context.skip('cần bản build room giả để bỏ phản hồi yêu cầu thuê máy');
+      return;
+    }
+    if (!browserReady(context)) return;
+    const page = await renderPage(
+      '/',
+      (state) => state.ready === 'true' && state.roomAvailable === 'true',
+      async (browser) => {
+        await browser.waitFor('navigator.serviceWorker.controller?.state === "activated"');
+        workerRevision += 1;
+        await browser.evaluate(
+          'navigator.serviceWorker.ready.then(registration => registration.update())',
+        );
+        await browser.waitFor(`document.querySelector('[data-notice="app-update"]')`, 20_000);
+
+        await walkToNearbySeat(browser);
+        await pressKey(browser, 'KeyE', 'e');
+        await browser.waitFor(RENTAL_SUBMIT);
+        await browser.evaluate(DROP_NEXT_SEAT_REQUEST);
+        await browser.evaluate(`${RENTAL_SUBMIT}.click()`);
+        await browser.waitFor(`document.querySelector('[data-notice="seat-timeout"]')`, 20_000);
+
+        await rentNearbySeat(browser);
+        await browser.evaluate(`document.querySelector('[data-end-session]').click()`);
+        await browser.waitFor(`${NOTICE_ITEMS}.length === 3`);
+
+        await browser.send('Emulation.setDeviceMetricsOverride', {
+          width: size.width,
+          height: size.height,
+          deviceScaleFactor: 1,
+          mobile: size.mobile,
+        });
+        await sleep(400);
+        const layout = await noticeLayout(browser);
+        assert.deepEqual(layout.notices.map(({ name }) => name).sort(), [
+          'app-update',
+          'seat-timeout',
+          'session-left',
+        ]);
+        for (const notice of layout.notices) {
+          assert.ok(
+            notice.left >= 0 &&
+              notice.top >= 0 &&
+              notice.right <= size.width &&
+              notice.bottom <= size.height,
+            `${size.name}: thông báo ${notice.name} ra ngoài màn hình ${JSON.stringify(notice)}`,
+          );
+        }
+        assert.deepEqual(layout.covered, [], `${size.name}: thông báo che phần tử HUD`);
+        const zones = await shownZones(browser);
+        assertZonesApart(zones, size.width, size.height, `${size.name} ba thông báo`);
+        const notices = zoneOf(zones, 'notices');
+        if (size.mobile) {
+          assert.ok(
+            notices.top >= zoneOf(zones, 'status').bottom,
+            'thông báo nằm dưới thẻ trạng thái',
+          );
+        } else {
+          const launcher = zoneOf(zones, 'launcher');
+          assert.ok(notices.top >= launcher.bottom, 'thông báo nằm dưới thanh ứng dụng');
+          assert.ok(notices.left >= size.width / 2, 'thông báo nằm ở nửa phải màn hình');
+          assert.ok(
+            Math.abs(notices.right - launcher.right) <= 1,
+            'thông báo thẳng mép phải với thanh ứng dụng',
+          );
+        }
+        await captureHud(browser, `fake-${size.name}-three-notices`);
+      },
+    );
+    assert.deepEqual(page.consoleErrors, []);
+  });
+}
+
+test('Esc đóng lớp nổi trên cùng trước, rồi tới thanh theo trạng thái; ô chọn đang giữ phím thì không bắt', async (context) => {
+  if (process.env.NEXT_PUBLIC_ROOM !== 'fake') {
+    context.skip('cần bản build room giả để có thanh theo trạng thái');
+    return;
+  }
+  if (!browserReady(context)) return;
+  const page = await renderPage(
+    '/?debug',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+    async (browser) => {
+      const screenOpen = `Boolean(document.querySelector('[data-seat-desktop]'))`;
+      const dialog = `document.querySelector('dialog[open]')`;
+      await rentNearbySeat(browser);
+
+      await browser.evaluate(`document.querySelector('[data-hud-shop] [role="combobox"]').focus()`);
+      await pressKey(browser, 'Escape', 'Escape');
+      await sleep(300);
+      assert.equal(
+        await browser.evaluate<boolean>(screenOpen),
+        true,
+        'Esc trên ô chọn không thu màn hình máy',
+      );
+      await browser.evaluate(`document.activeElement?.blur()`);
+
+      await browser.evaluate(`document.querySelector('[aria-label="Tài khoản"] button').click()`);
+      await browser.waitFor(dialog);
+      await browser.evaluate(`${dialog}.querySelector('[name="email"]').focus()`);
+      await pressKey(browser, 'Escape', 'Escape');
+      await browser.waitFor(`!${dialog}`);
+      assert.equal(
+        await browser.evaluate<boolean>(screenOpen),
+        true,
+        'Esc đầu tiên chỉ đóng hộp thoại đang mở, màn hình máy vẫn mở',
+      );
+
+      await pressKey(browser, 'Escape', 'Escape');
+      await browser.waitFor(`document.querySelector('[data-session-bar] [data-desktop-restore]')`);
+      assert.equal(await browser.evaluate<boolean>(screenOpen), false);
+      await pressKey(browser, 'Escape', 'Escape');
+      await sleep(300);
+      assert.equal(
+        await browser.evaluate<boolean>(`Boolean(document.querySelector('[data-session-bar]'))`),
+        true,
+        'Esc khi màn hình máy đã thu không kết thúc phiên',
+      );
+      assert.notEqual(
+        await browser.evaluate<string>(
+          `document.querySelector('#stage')?.dataset.sessionSeat ?? ''`,
+        ),
+        '',
+      );
+      await browser.evaluate(`document.querySelector('[data-desktop-restore]').click()`);
+      await browser.waitFor(screenOpen);
+    },
+  );
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+const SETTINGS_SHOTS =
+  process.env.SETTINGS_SHOTS ?? join(ROOT, '..', '..', '.flow', 'handoff', 'settings-dialog');
+const SETTINGS_DIALOG = `document.querySelector('dialog[data-settings-dialog]')`;
+const CONFIRM_DIALOG = `document.querySelector('dialog[data-settings-confirm]')`;
+const QUALITY_ROW = `document.querySelector('[data-setting="graphics.quality"]')`;
+const RESET_BUTTON = `document.querySelector('[data-settings-reset="graphics"]')`;
+const UNDO_BUTTON = `document.querySelector('[data-settings-undo]')`;
+
+async function clickLikePlayer(browser: BrowserSession, element: string) {
+  const point = await browser.evaluate<{ x: number; y: number }>(`(() => {
+    const bounds = (${element}).getBoundingClientRect();
+    return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+  })()`);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await browser.send('Input.dispatchMouseEvent', {
+      type,
+      x: point.x,
+      y: point.y,
+      button: 'left',
+      clickCount: 1,
+    });
+  }
+}
+
+async function activateKey(browser: BrowserSession, key: 'Enter' | ' ') {
+  const code = key === 'Enter' ? 'Enter' : 'Space';
+  const keyCode = key === 'Enter' ? 13 : 32;
+  const text = key === 'Enter' ? '\r' : ' ';
+  await browser.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key,
+    code,
+    text,
+    windowsVirtualKeyCode: keyCode,
+    nativeVirtualKeyCode: keyCode,
+  });
+  await browser.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key,
+    code,
+    windowsVirtualKeyCode: keyCode,
+    nativeVirtualKeyCode: keyCode,
+  });
+}
+
+async function captureSettings(browser: BrowserSession, name: string) {
+  const { data } = (await browser.send('Page.captureScreenshot', {
+    format: 'png',
+    captureBeyondViewport: false,
+  })) as { data: string };
+  mkdirSync(SETTINGS_SHOTS, { recursive: true });
+  writeFileSync(join(SETTINGS_SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
+}
+
+const LAUNCHER_SETTINGS = `document.querySelector('[data-launcher="settings"]')`;
+const LAUNCHER_MENU = `document.querySelector('[data-launcher="menu"]')`;
+const HUD_VISIBILITY = `document.querySelector('[data-hud-hidden]')`;
+const STATUS_VISIBILITY = `document.querySelector('[data-zone="status"]')`;
+const COMPACT_STATUS = `document.querySelector('[data-compact-status]')`;
+const HIDE_HUD = `document.querySelector('[data-hide-hud]')`;
+
+async function openSettings(browser: BrowserSession) {
+  if (await browser.evaluate<boolean>(`Boolean(${LAUNCHER_MENU}) && !${LAUNCHER_SETTINGS}`)) {
+    await clickLikePlayer(browser, LAUNCHER_MENU);
+    await browser.waitFor(LAUNCHER_SETTINGS);
+  }
+  await clickLikePlayer(browser, LAUNCHER_SETTINGS);
+  await browser.waitFor(`${SETTINGS_DIALOG}?.open && ${QUALITY_ROW}`);
+  await sleep(200);
+}
+
+async function pickQuality(browser: BrowserSession, label: string) {
+  await browser.evaluate(
+    `[...${QUALITY_ROW}.querySelectorAll('button')].find((item) => item.textContent.trim() === ${JSON.stringify(label)}).click()`,
+  );
+}
+
+async function checkedQuality(browser: BrowserSession) {
+  return browser.evaluate<string>(
+    `[...${QUALITY_ROW}.querySelectorAll('button')].find((item) => item.getAttribute('aria-checked') === 'true' || item.dataset.state === 'on')?.textContent.trim() ?? ''`,
+  );
+}
+
+async function resetState(browser: BrowserSession) {
+  return browser.evaluate<{ disabled: boolean; text: string }>(`(() => {
+    const button = ${RESET_BUTTON};
+    return { disabled: Boolean(button?.disabled), text: button?.textContent.trim() ?? '' };
+  })()`);
+}
+
+async function settingsLayout(browser: BrowserSession) {
+  return browser.evaluate<{
+    width: number;
+    height: number;
+    panel: { left: number; right: number; top: number; bottom: number };
+    orientation: string;
+    scrollsSideways: boolean;
+    locked: string[];
+    pageOverflow: boolean;
+  }>(`(() => {
+    const panel = ${SETTINGS_DIALOG}.querySelector('.nv-dialog').getBoundingClientRect();
+    const list = ${SETTINGS_DIALOG}.querySelector('[role="tablist"]');
+    return {
+      width: window.innerWidth,
+      height: window.innerHeight,
+      panel: { left: panel.left, right: panel.right, top: panel.top, bottom: panel.bottom },
+      orientation: list.getAttribute('aria-orientation') ?? '',
+      scrollsSideways: list.scrollWidth > list.clientWidth,
+      locked: [...list.querySelectorAll('[role="tab"][disabled], [role="tab"][data-disabled]')].map((tab) => tab.textContent.trim()),
+      pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  })()`);
+}
+
+function assertSettingsFits(
+  layout: Awaited<ReturnType<typeof settingsLayout>>,
+  mobile: boolean,
+  where: string,
+  { resized = false } = {},
+) {
+  const { panel, width, height } = layout;
+  assert.equal(layout.pageOverflow, false, `trang tràn ngang ở ${where}`);
+  if (mobile) {
+    assert.ok(panel.left <= 1 && panel.top <= 1, `bảng Cài đặt chưa phủ góc trên ở ${where}`);
+    assert.ok(
+      panel.right >= width - 1 && panel.bottom >= height - 1,
+      `bảng Cài đặt chưa phủ toàn màn ở ${where}: ${JSON.stringify(panel)}`,
+    );
+    if (!resized) {
+      assert.equal(layout.orientation, 'horizontal', `nhóm chưa thành hàng ngang ở ${where}`);
+    }
+    assert.equal(layout.scrollsSideways, true, `hàng nhóm không cuộn ngang ở ${where}`);
+    return;
+  }
+  assert.ok(panel.right - panel.left < width, `bảng Cài đặt phủ hết bề ngang ở ${where}`);
+  assert.ok(
+    Math.abs(panel.left - (width - panel.right)) <= 2,
+    `bảng Cài đặt lệch ngang ở ${where}: ${JSON.stringify(panel)}`,
+  );
+  assert.ok(
+    Math.abs(panel.top - (height - panel.bottom)) <= 2,
+    `bảng Cài đặt lệch dọc ở ${where}: ${JSON.stringify(panel)}`,
+  );
+  if (!resized) assert.equal(layout.orientation, 'vertical', `cột nhóm chưa dọc ở ${where}`);
+}
+
+test('HUD lưu trạng thái từng vùng, kéo camera không hiện lại HUD và chạm thì hiện', async (context) => {
+  if (!browserReady(context)) return;
+  const browser = (await launchChrome({ width: 1280, height: 720 })) as BrowserSession;
+  const ready = `document.querySelector('#stage')?.dataset.ready === 'true'`;
+  const statusControl = `document.querySelector('[data-hud-control="status"]')`;
+  const isCompactClock = `/^\\d{1,2}:\\d{2}/.test(${COMPACT_STATUS}?.textContent.trim())`;
+  try {
+    await browser.openPage(origin);
+    await browser.waitFor(ready, PAGE_TIMEOUT);
+    await clickLikePlayer(browser, statusControl);
+    await browser.waitFor(isCompactClock);
+    await clickLikePlayer(browser, COMPACT_STATUS);
+    await browser.waitFor(`document.querySelector('[data-status-card]')`);
+    await clickLikePlayer(browser, statusControl);
+    await browser.waitFor(COMPACT_STATUS);
+    await clickLikePlayer(browser, statusControl);
+    await browser.waitFor(`${STATUS_VISIBILITY}?.dataset.visibility === 'hidden'`);
+    assert.equal(await browser.evaluate<boolean>(`Boolean(${COMPACT_STATUS})`), false);
+    await browser.openPage(origin);
+    await browser.waitFor(ready, PAGE_TIMEOUT);
+    await browser.waitFor(`${STATUS_VISIBILITY}?.dataset.visibility === 'hidden'`);
+    await clickLikePlayer(browser, statusControl);
+    await browser.waitFor(`document.querySelector('[data-status-card]')`);
+    await clickLikePlayer(browser, statusControl);
+    await browser.waitFor(COMPACT_STATUS);
+
+    await clickLikePlayer(browser, HIDE_HUD);
+    await browser.waitFor(`${HUD_VISIBILITY}?.dataset.hudHidden === 'true'`);
+    assert.deepEqual((await shownZones(browser)).zones, []);
+    const x = 640;
+    const y = 240;
+    await browser.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x,
+      y,
+      button: 'left',
+      buttons: 1,
+      clickCount: 1,
+    });
+    await browser.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: x + 64,
+      y,
+      buttons: 1,
+    });
+    await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, buttons: 1 });
+    await browser.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x,
+      y,
+      button: 'left',
+      clickCount: 1,
+    });
+    assert.equal(await browser.evaluate<string>(`${HUD_VISIBILITY}?.dataset.hudHidden`), 'true');
+    await browser.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x,
+      y,
+      button: 'left',
+      buttons: 1,
+      clickCount: 1,
+    });
+    await browser.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x,
+      y,
+      button: 'left',
+      clickCount: 1,
+    });
+    await browser.waitFor(`${HUD_VISIBILITY}?.dataset.hudHidden === 'false' && ${COMPACT_STATUS}`);
+    assert.deepEqual(consoleErrorsOf(browser.stderr), []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('HUD ở 390 × 844 mở Cài đặt từ thanh gọn và hoàn tác khôi phục Giao diện', async (context) => {
+  if (!browserReady(context)) return;
+  const browser = (await launchChrome({ width: 390, height: 844 })) as BrowserSession;
+  try {
+    await browser.send('Emulation.setDeviceMetricsOverride', {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    await browser.openPage(origin);
+    await browser.waitFor(
+      `document.querySelector('#stage')?.dataset.ready === 'true'`,
+      PAGE_TIMEOUT,
+    );
+    await browser.waitFor(LAUNCHER_MENU);
+    assert.equal(await browser.evaluate<boolean>(`Boolean(${LAUNCHER_SETTINGS})`), false);
+    await captureHud(browser, 'visibility-390x844-first-visit');
+
+    await openSettings(browser);
+    await clickLikePlayer(
+      browser,
+      `[...${SETTINGS_DIALOG}.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent.trim() === 'Giao diện')`,
+    );
+    const statusSetting = `document.querySelector('[data-setting="hud.status"]')`;
+    await browser.waitFor(statusSetting);
+    assert.equal(
+      await browser.evaluate<number>(
+        `${SETTINGS_DIALOG}.querySelectorAll('[data-setting^="hud."]').length`,
+      ),
+      5,
+    );
+    await clickLikePlayer(
+      browser,
+      `[...${statusSetting}.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Thu gọn')`,
+    );
+    await browser.waitFor(COMPACT_STATUS);
+
+    const reset = `document.querySelector('[data-settings-reset="interface"]')`;
+    await browser.evaluate(`${reset}.scrollIntoView({ block: 'center' })`);
+    await clickLikePlayer(browser, reset);
+    await browser.waitFor(`${CONFIRM_DIALOG}?.open`);
+    const changes = await browser.evaluate<string[]>(
+      `[...${CONFIRM_DIALOG}.querySelectorAll('tbody td')].map((cell) => cell.textContent.trim())`,
+    );
+    assert.deepEqual(changes, ['Thẻ trạng thái', 'Thu gọn', 'Mở rộng']);
+    await captureHud(browser, 'visibility-390x844-reset');
+    await clickLikePlayer(
+      browser,
+      `${CONFIRM_DIALOG}.querySelector('[data-settings-confirm-reset]')`,
+    );
+    await browser.waitFor(`${UNDO_BUTTON} && !${COMPACT_STATUS}`);
+    await clickLikePlayer(browser, UNDO_BUTTON);
+    await browser.waitFor(COMPACT_STATUS);
+
+    const launcherSetting = `document.querySelector('[data-setting="hud.launcher"]')`;
+    const expanded = `[...${launcherSetting}.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Mở rộng')`;
+    await browser.evaluate(`${expanded}.focus()`);
+    await activateKey(browser, 'Enter');
+    await browser.waitFor(`${LAUNCHER_SETTINGS} && !${LAUNCHER_MENU}`);
+    await browser.evaluate(`${SETTINGS_DIALOG}.querySelector('.nv-panel__head button').focus()`);
+    await activateKey(browser, 'Enter');
+    await browser.waitFor(
+      `!${SETTINGS_DIALOG}?.open && document.activeElement === ${LAUNCHER_SETTINGS}`,
+      5_000,
+    );
+
+    await clickLikePlayer(browser, HIDE_HUD);
+    await browser.waitFor(`${HUD_VISIBILITY}?.dataset.hudHidden === 'true'`);
+    const first = { x: 125, y: 410, id: 1 };
+    const second = { x: 255, y: 410, id: 2 };
+    await browser.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] });
+    await browser.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [first, second],
+    });
+    await browser.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [first, { ...second, x: 315 }],
+    });
+    await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.equal(await browser.evaluate<string>(`${HUD_VISIBILITY}?.dataset.hudHidden`), 'true');
+
+    await browser.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: 195, y: 400 }],
+    });
+    await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await browser.waitFor(`${HUD_VISIBILITY}?.dataset.hudHidden === 'false' && ${COMPACT_STATUS}`);
+    assert.deepEqual(consoleErrorsOf(browser.stderr), []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('HUD đang ẩn vẫn báo lỗi khi phòng không trả lời yêu cầu thuê máy', async (context) => {
+  if (process.env.NEXT_PUBLIC_ROOM !== 'fake') {
+    context.skip('cần bản build room giả để bỏ phản hồi yêu cầu thuê máy');
+    return;
+  }
+  if (!browserReady(context)) return;
+  const page = await renderPage(
+    '/',
+    (state) => state.ready === 'true' && state.roomAvailable === 'true',
+    async (browser) => {
+      await walkToNearbySeat(browser);
+      await pressKey(browser, 'KeyE', 'e');
+      await browser.waitFor(RENTAL_SUBMIT);
+      await browser.evaluate(`(() => {
+        const stringify = JSON.stringify;
+        JSON.stringify = function (value, ...args) {
+          if (value?.kind === 'seat.request') {
+            JSON.stringify = stringify;
+            return stringify({ kind: 'move', sequence: 0, position: { x: 0, y: 0, z: 0 }, yaw: 0 });
+          }
+          return stringify(value, ...args);
+        };
+      })()`);
+      await browser.evaluate(`${RENTAL_SUBMIT}.click()`);
+      await browser.waitFor(`!${RENTAL_SUBMIT}`);
+      await clickLikePlayer(browser, HIDE_HUD);
+      await browser.waitFor(`${HUD_VISIBILITY}?.dataset.hudHidden === 'true'`);
+      await browser.waitFor(
+        `document.querySelector('[data-zone="notices"]:not([hidden]) [data-notice="seat-timeout"]')`,
+        20_000,
+      );
+      assert.equal(await browser.evaluate<string>(`${HUD_VISIBILITY}?.dataset.hudHidden`), 'true');
+      const visibleWithoutAction = (await shownZones(browser)).zones
+        .map(({ zone }) => zone)
+        .filter((zone) => zone !== 'context-action');
+      assert.deepEqual(visibleWithoutAction, ['notices']);
+      await captureHud(browser, 'visibility-seat-timeout');
+    },
+  );
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+const LANGUAGE_ROW = `document.querySelector('[data-setting="interface.language"]')`;
+const SAVED_LANGUAGE = `(JSON.parse(localStorage.getItem('netverse.settings.interface.language') ?? 'null')?.value ?? null)`;
+
+async function openInterfaceSettings(browser: BrowserSession, label: string) {
+  await openSettings(browser);
+  const tab = `[...${SETTINGS_DIALOG}.querySelectorAll('[role="tab"]')].find((item) => item.textContent.trim() === ${JSON.stringify(label)})`;
+  await clickLikePlayer(browser, tab);
+  await browser.waitFor(LANGUAGE_ROW);
+}
+
+async function chooseInterfaceLocale(browser: BrowserSession, label: string) {
+  const button = `[...${LANGUAGE_ROW}.querySelectorAll('button')].find((item) => item.textContent.trim() === ${JSON.stringify(label)})`;
+  await browser.evaluate(`${button}.focus()`);
+  await activateKey(browser, 'Enter');
+}
+
+test('đổi ngôn ngữ HUD chờ tải, giữ máy đang thuê, lưu qua tải lại và khôi phục', async (context) => {
+  if (process.env.NEXT_PUBLIC_ROOM !== 'fake') {
+    context.skip('cần bản build room giả để giữ phiên thuê qua đổi ngôn ngữ');
+    return;
+  }
+  if (!browserReady(context)) return;
+  const browser = (await launchChrome({ width: 1280, height: 720 })) as BrowserSession;
+  const lang = 'document.documentElement.lang';
+  let releaseEnglish!: () => void;
+  try {
+    await browser.openPage(origin);
+    await browser.waitFor(
+      `document.querySelector('#stage')?.dataset.ready === 'true'`,
+      PAGE_TIMEOUT,
+    );
+    await rentNearbySeat(browser);
+    await openInterfaceSettings(browser, 'Giao diện');
+    await browser.evaluate(`void (window.languageProbe = {
+      canvas: document.querySelector('#gl'),
+      dialog: ${SETTINGS_DIALOG},
+      seat: document.querySelector('#stage').dataset.sessionSeat,
+      timer: document.querySelector('[data-session-timer]').textContent,
+      navigation: performance.timeOrigin,
+    })`);
+
+    await browser.evaluate(`(() => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'netverse.settings.interface.language') {
+          window.languageProbe.langAtSave = document.documentElement.lang;
+        }
+        return setItem.call(this, key, value);
+      };
+    })()`);
+
+    englishDelay = new Promise<void>((resolve) => {
+      releaseEnglish = resolve;
+    });
+    await chooseInterfaceLocale(browser, 'English');
+    await browser.waitFor(`document.querySelector('[data-language-status="loading"]')`);
+    await browser.evaluate('void (window.languageProbe.focus = document.activeElement)');
+    assert.equal(await browser.evaluate(lang), 'vi');
+    assert.equal(await browser.evaluate(SAVED_LANGUAGE), null);
+    releaseEnglish();
+    englishDelay = null;
+    await browser.waitFor(`${lang} === 'en' && ${SAVED_LANGUAGE} === 'en'`);
+    assert.equal(
+      await browser.evaluate(`window.languageProbe.canvas === document.querySelector('#gl') &&
+        window.languageProbe.dialog === ${SETTINGS_DIALOG} && ${SETTINGS_DIALOG}.open &&
+        window.languageProbe.seat === document.querySelector('#stage').dataset.sessionSeat &&
+        document.querySelector('#stage').dataset.roomAvailable === 'true' &&
+        window.languageProbe.focus === document.activeElement &&
+        window.languageProbe.navigation === performance.timeOrigin &&
+        document.querySelector('[data-session-timer]').textContent <= window.languageProbe.timer`),
+      true,
+    );
+    assert.match(
+      await browser.evaluate<string>(`${LANGUAGE_ROW}.textContent`),
+      /Interface language/,
+    );
+
+    await browser.openPage(origin);
+    await browser.waitFor(
+      `${lang} === 'en' && document.querySelector('#stage')?.dataset.ready === 'true'`,
+      PAGE_TIMEOUT,
+    );
+    await openInterfaceSettings(browser, 'Interface');
+    const reset = `document.querySelector('[data-settings-reset="interface"]')`;
+    await browser.evaluate(`${reset}.click()`);
+    await browser.waitFor(`${CONFIRM_DIALOG}?.open`);
+    assert.match(
+      await browser.evaluate<string>(`${CONFIRM_DIALOG}.textContent`),
+      /Interface language.*English.*Tiếng Việt/s,
+    );
+    await browser.evaluate(
+      `${CONFIRM_DIALOG}.querySelector('[data-settings-confirm-reset]').click()`,
+    );
+    await browser.waitFor(`${lang} === 'vi' && ${SAVED_LANGUAGE} === 'vi' && ${UNDO_BUTTON}`);
+    await browser.evaluate(`${UNDO_BUTTON}.click()`);
+    await browser.waitFor(`${lang} === 'en' && ${SAVED_LANGUAGE} === 'en'`);
+    assert.deepEqual(consoleErrorsOf(browser.stderr), []);
+  } finally {
+    releaseEnglish?.();
+    englishDelay = null;
+    await browser.close();
+  }
+});
+
+test('đổi ngôn ngữ HUD gặp gói lỗi giữ lựa chọn và thử lại được', async (context) => {
+  if (!browserReady(context, false)) return;
+  const browser = (await launchChrome({ width: 1280, height: 720 })) as BrowserSession;
+  try {
+    await browser.openPage(origin);
+    await browser.waitFor(LAUNCHER_SETTINGS);
+    await openInterfaceSettings(browser, 'Giao diện');
+    englishUnavailable = true;
+    await chooseInterfaceLocale(browser, 'English');
+    const failure = `document.querySelector('[data-language-status="error"]')`;
+    await browser.waitFor(failure, PAGE_TIMEOUT);
+    assert.equal(await browser.evaluate('document.documentElement.lang'), 'vi');
+    assert.equal(await browser.evaluate(SAVED_LANGUAGE), null);
+    assert.match(
+      await browser.evaluate<string>(`${LANGUAGE_ROW}.textContent`),
+      /Ngôn ngữ giao diện/,
+    );
+    englishUnavailable = false;
+    await browser.evaluate(`${failure}.querySelector('button').click()`);
+    await browser.waitFor(`document.documentElement.lang === 'en' && ${SAVED_LANGUAGE} === 'en'`);
+    await chooseInterfaceLocale(browser, 'Tiếng Việt');
+    await browser.waitFor(`document.documentElement.lang === 'vi' && ${SAVED_LANGUAGE} === 'vi'`);
+  } finally {
+    englishUnavailable = false;
+    await browser.close();
+  }
+});
+
+test('đổi mức chất lượng trong Cài đặt dựng lại cảnh theo mức mới và giữ sau khi tải lại', async (context) => {
+  if (!browserReady(context)) return;
+  const browser = (await launchChrome({ width: 1280, height: 720 })) as BrowserSession;
+  const stageQuality = `document.querySelector('#stage')?.dataset.quality`;
+  const ready = `document.querySelector('#stage')?.dataset.ready === 'true'`;
+  try {
+    await browser.openPage(origin);
+    await browser.waitFor(ready, PAGE_TIMEOUT);
+    const automatic = await browser.evaluate<string>(stageQuality);
+    assert.ok(['low', 'medium', 'high'].includes(automatic), automatic);
+    const chosen = automatic === 'high' ? 'low' : 'high';
+    const chosenLabel = chosen === 'high' ? 'Cao' : 'Thấp';
+
+    await openSettings(browser);
+    assert.equal(await checkedQuality(browser), 'Tự động');
+    await pickQuality(browser, chosenLabel);
+    await browser.waitFor(`${stageQuality} === '${chosen}'`, PAGE_TIMEOUT);
+    assert.equal(
+      await browser.evaluate<string>('document.documentElement.dataset.uiQuality'),
+      chosen,
+    );
+    assert.equal(await checkedQuality(browser), chosenLabel);
+
+    await browser.openPage(origin);
+    await browser.waitFor(ready, PAGE_TIMEOUT);
+    await browser.waitFor(`${stageQuality} === '${chosen}'`, PAGE_TIMEOUT);
+    await openSettings(browser);
+    assert.equal(await checkedQuality(browser), chosenLabel, 'tải lại mất mức đã chọn');
+
+    await pickQuality(browser, 'Tự động');
+    await browser.waitFor(`${stageQuality} === '${automatic}'`, PAGE_TIMEOUT);
+    await browser.openPage(origin);
+    await browser.waitFor(ready, PAGE_TIMEOUT);
+    await sleep(300);
+    assert.equal(await browser.evaluate<string>(stageQuality), automatic);
+    assert.deepEqual(consoleErrorsOf(browser.stderr), []);
+  } finally {
+    await browser.close();
+  }
+});
+
+for (const size of HUD_SIZES) {
+  test(`bảng Cài đặt khớp bản mẫu, khôi phục mặc định hỏi xác nhận và hoàn tác được ở ${size.name}`, async (context) => {
+    if (!browserReady(context)) return;
+    const build = process.env.NEXT_PUBLIC_ROOM === 'fake' ? 'fake' : 'normal';
+    const page = await renderPage(
+      '/',
+      (state) => state.ready === 'true' && Number(state.frames) >= 1,
+      async (browser) => {
+        await browser.send('Emulation.setDeviceMetricsOverride', {
+          width: size.width,
+          height: size.height,
+          deviceScaleFactor: 1,
+          mobile: size.mobile,
+        });
+        await sleep(400);
+        const stageQuality = `document.querySelector('#stage')?.dataset.quality`;
+        const automatic = await browser.evaluate<string>(stageQuality);
+        assert.equal(
+          await browser.evaluate<boolean>(`Boolean(${DEBUG_PANEL})`),
+          false,
+          'bản build hiện bảng gỡ lỗi khi đang đi bộ',
+        );
+        await captureSettings(browser, `${build}-${size.name}-walking`);
+        const launcher = await browser.evaluate<{ inLauncher: boolean; shape: string }>(`(() => {
+          const button = ${LAUNCHER_SETTINGS} ?? ${LAUNCHER_MENU};
+          return {
+            inLauncher: Boolean(button?.closest('[data-zone="launcher"]')),
+            shape: button?.dataset.shape ?? '',
+          };
+        })()`);
+        assert.deepEqual(launcher, { inLauncher: true, shape: 'bevel-all' });
+
+        await openSettings(browser);
+        const layout = await settingsLayout(browser);
+        assertSettingsFits(layout, size.mobile, size.name);
+        assert.deepEqual(
+          layout.locked.map((label) => label.replace(/Sau$/, '').trim()),
+          [
+            'Âm thanh',
+            'Điều khiển',
+            'Micro và giọng',
+            'Màn hình và chia sẻ',
+            'Riêng tư',
+            'Thông báo',
+          ],
+        );
+        assert.ok(layout.locked.every((label) => label.endsWith('Sau')));
+        assert.deepEqual(await resetState(browser), { disabled: true, text: 'Đang ở mặc định' });
+        await captureSettings(browser, `${build}-${size.name}-settings`);
+
+        await pickQuality(browser, automatic === 'high' ? 'Thấp' : 'Cao');
+        const chosenLabel = automatic === 'high' ? 'Thấp' : 'Cao';
+        await browser.waitFor(`${stageQuality} !== '${automatic}'`, PAGE_TIMEOUT);
+        assert.deepEqual(await resetState(browser), {
+          disabled: false,
+          text: 'Khôi phục mặc định (1)',
+        });
+
+        await clickLikePlayer(browser, RESET_BUTTON);
+        await browser.waitFor(`${CONFIRM_DIALOG}?.open`);
+        await sleep(200);
+        const confirm = await browser.evaluate<{ title: string; body: string; rows: string[][] }>(
+          `(() => {
+            const dialog = ${CONFIRM_DIALOG};
+            return {
+              title: dialog.querySelector('h2')?.textContent.trim() ?? '',
+              body: dialog.textContent,
+              rows: [...dialog.querySelectorAll('tbody tr')].map((row) =>
+                [...row.querySelectorAll('td, th')].map((cell) => cell.textContent.trim()),
+              ),
+            };
+          })()`,
+        );
+        assert.equal(confirm.title, 'Khôi phục Đồ hoạ về mặc định?');
+        assert.match(confirm.body, /Các nhóm khác giữ nguyên/);
+        assert.deepEqual(confirm.rows, [['Mức chất lượng', chosenLabel, 'Tự động']]);
+        await captureSettings(browser, `${build}-${size.name}-confirm`);
+
+        await pressKey(browser, 'Escape', 'Escape');
+        await browser.waitFor(`!${CONFIRM_DIALOG}?.open`);
+        await sleep(200);
+        assert.equal(
+          await browser.evaluate<boolean>(`Boolean(${SETTINGS_DIALOG}?.open)`),
+          true,
+          'Esc trong hộp xác nhận đóng cả bảng Cài đặt',
+        );
+        assert.equal(await checkedQuality(browser), chosenLabel, 'huỷ xác nhận vẫn khôi phục');
+
+        await clickLikePlayer(browser, RESET_BUTTON);
+        await browser.waitFor(`${CONFIRM_DIALOG}?.open`);
+        await clickLikePlayer(
+          browser,
+          `${CONFIRM_DIALOG}.querySelector('[data-settings-confirm-reset]')`,
+        );
+        await browser.waitFor(`!${CONFIRM_DIALOG}?.open && ${UNDO_BUTTON}`);
+        await browser.waitFor(`${stageQuality} === '${automatic}'`, PAGE_TIMEOUT);
+        await sleep(200);
+        assert.equal(await checkedQuality(browser), 'Tự động');
+        assert.deepEqual(await resetState(browser), { disabled: true, text: 'Đang ở mặc định' });
+        assert.equal(
+          await browser.evaluate<boolean>(`document.activeElement === ${UNDO_BUTTON}`),
+          true,
+          'Hoàn tác chưa nhận tiêu điểm sau khi khôi phục',
+        );
+        assert.match(
+          await browser.evaluate<string>(`${UNDO_BUTTON}.parentElement.textContent`),
+          /Đã khôi phục 1 cài đặt về mặc định/,
+        );
+        await captureSettings(browser, `${build}-${size.name}-after-reset`);
+
+        await clickLikePlayer(browser, UNDO_BUTTON);
+        await browser.waitFor(`!${UNDO_BUTTON}`);
+        await browser.waitFor(`${stageQuality} !== '${automatic}'`, PAGE_TIMEOUT);
+        assert.equal(await checkedQuality(browser), chosenLabel);
+        assert.deepEqual(await resetState(browser), {
+          disabled: false,
+          text: 'Khôi phục mặc định (1)',
+        });
+        await captureSettings(browser, `${build}-${size.name}-after-undo`);
+
+        const other = size.mobile ? HUD_SIZES[0] : HUD_SIZES[1];
+        await browser.send('Emulation.setDeviceMetricsOverride', {
+          width: other.width,
+          height: other.height,
+          deviceScaleFactor: 1,
+          mobile: other.mobile,
+        });
+        await sleep(400);
+        assertSettingsFits(
+          await settingsLayout(browser),
+          other.mobile,
+          `${size.name} → ${other.name}`,
+          { resized: true },
+        );
+        await browser.send('Emulation.setDeviceMetricsOverride', {
+          width: size.width,
+          height: size.height,
+          deviceScaleFactor: 1,
+          mobile: size.mobile,
+        });
+        await sleep(400);
+
+        await clickLikePlayer(
+          browser,
+          `${SETTINGS_DIALOG}.querySelector('.nv-panel__head button')`,
+        );
+        await browser.waitFor(`!${SETTINGS_DIALOG}?.open`);
+        assert.equal(
+          await browser.evaluate<boolean>(
+            `document.activeElement?.dataset.launcher === (${LAUNCHER_MENU} ? 'menu' : 'settings')`,
+          ),
+          true,
+          'đóng bảng không trả tiêu điểm về nút Cài đặt',
+        );
+
+        await openSettings(browser);
+        await pickQuality(browser, 'Tự động');
+        await browser.waitFor(`${stageQuality} === '${automatic}'`, PAGE_TIMEOUT);
+        await pressKey(browser, 'Escape', 'Escape');
+        await browser.waitFor(`!${SETTINGS_DIALOG}?.open`);
+        assert.equal(await browser.evaluate<string>(stageQuality), automatic);
+      },
+    );
+    assert.deepEqual(page.consoleErrors, []);
+  });
+}
+
+test('bảng Cài đặt đi được bằng bàn phím: nhóm, ô chọn chất lượng, khôi phục', async (context) => {
+  if (!browserReady(context)) return;
+  const page = await renderPage(
+    '/',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+    async (browser) => {
+      const stageQuality = `document.querySelector('#stage')?.dataset.quality`;
+      const automatic = await browser.evaluate<string>(stageQuality);
+      await browser.evaluate(`document.querySelector('[data-launcher="settings"]').focus()`);
+      await activateKey(browser, 'Enter');
+      await browser.waitFor(`${SETTINGS_DIALOG}?.open && ${QUALITY_ROW}`);
+      await sleep(200);
+      const focusPath: string[] = [];
+      const where = `(() => {
+        const active = document.activeElement;
+        if (active?.getAttribute('role') === 'tab') return 'tab:' + active.textContent.trim();
+        if (active?.closest('[data-setting]')) return 'setting:' + active.textContent.trim();
+        if (active?.dataset.settingsReset) return 'reset';
+        if (active?.closest('.nv-panel__head')) return 'close';
+        return active?.tagName ?? '';
+      })()`;
+      for (let step = 0; step < 6; step += 1) {
+        focusPath.push(await browser.evaluate<string>(where));
+        await pressKey(browser, 'Tab', 'Tab');
+        await sleep(80);
+      }
+      assert.ok(focusPath.includes('tab:Đồ hoạ'), focusPath.join(' > '));
+      assert.ok(
+        focusPath.some((stop) => stop.startsWith('setting:')),
+        focusPath.join(' > '),
+      );
+      assert.ok(
+        !focusPath.some((stop) => stop.startsWith('tab:Âm thanh')),
+        'nhóm khoá nhận tiêu điểm',
+      );
+
+      await browser.evaluate(
+        `[...${QUALITY_ROW}.querySelectorAll('button')].find((item) => item.textContent.trim() === 'Tự động').focus()`,
+      );
+      const target = automatic === 'high' ? 'Thấp' : 'Cao';
+      for (let step = 0; step < 4; step += 1) {
+        if (
+          (await browser.evaluate<string>(`document.activeElement.textContent.trim()`)) === target
+        )
+          break;
+        await pressKey(browser, 'ArrowRight', 'ArrowRight');
+        await sleep(80);
+      }
+      assert.equal(
+        await browser.evaluate<string>(`document.activeElement.textContent.trim()`),
+        target,
+      );
+      await browser.send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key: ' ',
+        code: 'Space',
+        text: ' ',
+        windowsVirtualKeyCode: 32,
+      });
+      await browser.send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key: ' ',
+        code: 'Space',
+        windowsVirtualKeyCode: 32,
+      });
+      await browser.waitFor(`${stageQuality} !== '${automatic}'`, PAGE_TIMEOUT);
+      assert.equal(await checkedQuality(browser), target);
+
+      await browser.evaluate(`${RESET_BUTTON}.focus()`);
+      await activateKey(browser, 'Enter');
+      await browser.waitFor(`${CONFIRM_DIALOG}?.open`);
+      await sleep(200);
+      await browser.evaluate(
+        `${CONFIRM_DIALOG}.querySelector('[data-settings-confirm-reset]').focus()`,
+      );
+      await activateKey(browser, 'Enter');
+      await browser.waitFor(`${UNDO_BUTTON} && document.activeElement === ${UNDO_BUTTON}`);
+      await browser.waitFor(`${stageQuality} === '${automatic}'`, PAGE_TIMEOUT);
+      await pressKey(browser, 'Escape', 'Escape');
+      await browser.waitFor(`!${SETTINGS_DIALOG}?.open`);
+    },
+  );
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+test('URL có ?debug hiện bảng gỡ lỗi cạnh HUD người chơi', async (context) => {
+  if (!browserReady(context)) return;
+  const build = process.env.NEXT_PUBLIC_ROOM === 'fake' ? 'fake' : 'normal';
+  for (const size of HUD_SIZES) {
+    const page = await renderPage(
+      '/?debug',
+      (state) => state.ready === 'true' && Number(state.frames) >= 1,
+      async (browser) => {
+        await browser.send('Emulation.setDeviceMetricsOverride', {
+          width: size.width,
+          height: size.height,
+          deviceScaleFactor: 1,
+          mobile: size.mobile,
+        });
+        await browser.waitFor(`Boolean(${DEBUG_PANEL})`);
+        await sleep(400);
+        await captureSettings(browser, `${build}-${size.name}-debug`);
+      },
+    );
+    assert.deepEqual(page.consoleErrors, []);
+  }
+});
+
+const LANDSCAPE_PHONE = { width: 852, height: 345, deviceScaleFactor: 1, mobile: false };
+
+async function landscapeLayout(browser: BrowserSession) {
+  await sleep(400);
+  const layout = await shownZones(browser);
+  const spill = await browser.evaluate<string[]>(`[...document.querySelectorAll('[data-zone]')]
+    .filter((zone) => !zone.hidden)
+    .flatMap((zone) => {
+      const box = zone.getBoundingClientRect();
+      return [...zone.querySelectorAll('*')]
+        .filter((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && (rect.left < box.left - 0.5 || rect.right > box.right + 0.5);
+        })
+        .map((element) => zone.dataset.zone + ' ' + (element.className || element.tagName));
+    })`);
+  return { layout, spill };
+}
+
+test('màn ngang điện thoại 852 × 345: thẻ trạng thái giữ bề ngang, không vùng nào tràn hay đè nhau, ngồi máy mở dạng thanh', async (context) => {
+  if (process.env.NEXT_PUBLIC_ROOM !== 'fake') {
+    context.skip('cần bản build development với room giả');
+    return;
+  }
+  if (!browserReady(context)) return;
+  const page = await renderPage(
+    '/',
+    (state) => state.ready === 'true' && Number(state.frames) >= 1,
+    async (browser) => {
+      await browser.send('Emulation.setDeviceMetricsOverride', LANDSCAPE_PHONE);
+      await browser.waitFor(`document.querySelector('#stage')?.dataset.roomAvailable === 'true'`);
+      const statusWidths: number[] = [];
+      const check = async (label: string) => {
+        const { layout, spill } = await landscapeLayout(browser);
+        assertZonesApart(layout, LANDSCAPE_PHONE.width, LANDSCAPE_PHONE.height, label);
+        assert.deepEqual(spill, [], `${label}: phần tử tràn khỏi vùng`);
+        const status = layout.zones.find((zone) => zone.zone === 'status');
+        assert.ok(status, label);
+        statusWidths.push(Math.round(status.right - status.left));
+        await captureHud(browser, `landscape-852x345-${label}`);
+      };
+      await check('walking');
+      await walkToNearbySeat(browser);
+      await browser.waitFor(`Boolean(document.querySelector('[data-context-action]'))`);
+      await check('near-seat');
+      await pressKey(browser, 'KeyE', 'e');
+      await browser.waitFor(RENTAL_SUBMIT);
+      await browser.evaluate(`${RENTAL_SUBMIT}.click()`);
+      await browser.waitFor(
+        `document.querySelector('#stage')?.dataset.seatReady === 'true'`,
+        PAGE_TIMEOUT,
+      );
+      await browser.waitFor(`document.querySelector('[data-session-bar]')`);
+      assert.equal(
+        await browser.evaluate<boolean>(`Boolean(document.querySelector('[data-seat-desktop]'))`),
+        false,
+        'màn thấp ngồi xong phải mở dạng thanh, không mở màn hình máy to',
+      );
+      await check('seated-bar');
+      await browser.evaluate(`document.querySelector('[data-desktop-restore]')?.click()`);
+      await browser.waitFor(`document.querySelector('[data-seat-desktop]')`);
+      await check('seated-desktop');
+      assert.equal(
+        new Set(statusWidths).size,
+        1,
+        `thẻ trạng thái đổi bề ngang: ${statusWidths.join(', ')}`,
+      );
+    },
+  );
+  assert.deepEqual(page.consoleErrors, []);
 });

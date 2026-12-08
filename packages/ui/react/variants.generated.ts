@@ -74,7 +74,7 @@ export interface PlayerBadgeVariants {
 }
 
 export interface DialogVariants {
-  size?: 'md' | 'lg';
+  size?: 'md' | 'lg' | 'xl';
 }
 
 export type OverlayVariants = Record<never, never>;
@@ -89,6 +89,8 @@ export interface TextVariants {
   variant?: 'body' | 'meta' | 'label' | 'value';
   tone?: 'default' | 'muted' | 'info' | 'success' | 'warning' | 'error' | 'highlight';
 }
+
+export type SubtitleVariants = Record<never, never>;
 
 export interface SelectVariants {
   state?: 'idle' | 'disabled';
@@ -119,6 +121,10 @@ export type DropdownMenuVariants = Record<never, never>;
 export type PopoverVariants = Record<never, never>;
 
 export type TabsVariants = Record<never, never>;
+
+export type GroupNavVariants = Record<never, never>;
+
+export type SettingRowVariants = Record<never, never>;
 
 export type SegmentedControlVariants = Record<never, never>;
 
@@ -196,6 +202,13 @@ export interface ListItemVariants {
 
 export type TileVariants = Record<never, never>;
 
+export type HudFrameVariants = Record<never, never>;
+
+export interface HudZoneVariants {
+  zone?: 'status' | 'context-action' | 'launcher' | 'state-bar' | 'notices';
+  state?: 'expanded' | 'compact' | 'hidden';
+}
+
 export const VARIANTS = {
   Panel: {"shape":["bevel","bevel-all","notch","round","pill","hex"],"cut":["md","sm","lg"],"tone":["accent","primary","magenta","cyan","success","warning","danger","neutral"],"duo":["none","magenta","cyan"],"surface":["glass","solid","neon","filled","ghost"],"glow":["soft","none","strong"]},
   Button: {"shape":["bevel","bevel-all","notch","round","pill","hex"],"cut":["md","sm","lg"],"tone":["accent","primary","magenta","cyan","success","warning","danger","neutral"],"duo":["none","magenta","cyan"],"surface":["glass","solid","neon","filled","ghost"],"glow":["soft","none","strong"],"size":["md","sm","lg"],"state":["idle","pending","disabled"]},
@@ -210,11 +223,12 @@ export const VARIANTS = {
   Meter: {},
   Avatar: {},
   PlayerBadge: {"shape":["bevel","bevel-all","notch","round","pill","hex"],"cut":["md","sm","lg"],"tone":["accent","primary","magenta","cyan","success","warning","danger","neutral"],"duo":["none","magenta","cyan"],"surface":["glass","solid","neon","filled","ghost"],"glow":["soft","none","strong"]},
-  Dialog: {"size":["md","lg"]},
+  Dialog: {"size":["md","lg","xl"]},
   Overlay: {},
   Spinner: {},
   Heading: {"level":["2","1","3"]},
   Text: {"variant":["body","meta","label","value"],"tone":["default","muted","info","success","warning","error","highlight"]},
+  Subtitle: {},
   Select: {"state":["idle","disabled"]},
   Switch: {"tone":["accent","cyan","magenta","success"]},
   RadioGroup: {"direction":["column","row"]},
@@ -225,6 +239,8 @@ export const VARIANTS = {
   DropdownMenu: {},
   Popover: {},
   Tabs: {},
+  GroupNav: {},
+  SettingRow: {},
   SegmentedControl: {},
   Pagination: {},
   TextLink: {"tone":["cyan","accent"]},
@@ -248,4 +264,6 @@ export const VARIANTS = {
   Toast: {"shape":["bevel","bevel-all","notch","round","pill","hex"],"cut":["md","sm","lg"],"tone":["accent","primary","magenta","cyan","success","warning","danger","neutral"],"duo":["none","magenta","cyan"],"surface":["glass","solid","neon","filled","ghost"],"glow":["soft","none","strong"]},
   ListItem: {"state":["read","unread"]},
   Tile: {},
+  HudFrame: {},
+  HudZone: {"zone":["status","context-action","launcher","state-bar","notices"],"state":["expanded","compact","hidden"]},
 } as const;

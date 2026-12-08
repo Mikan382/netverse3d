@@ -27,6 +27,7 @@
     "contrast": "Tương phản",
     "typography": "Chữ và cỡ chữ",
     "spacing": "Khoảng cách",
+    "rhythm": "Nhịp khoảng cách",
     "radius": "Bo góc",
     "layers": "Thứ tự lớp",
     "motion": "Chuyển động",
@@ -47,7 +48,7 @@
     "intro": "Phong cách lai Neon Arcade × Saigon Soft-Future: góc cắt chéo, viền neon sáng dần về góc có quầng phát sáng, nền kính mềm. Mọi tham số đổi được ở bàn thử bên dưới.",
     "scene": "Ghép như trong game",
     "iconSet": "Bộ icon",
-    "iconSetIntro": "Phosphor Icons (MIT). Ba độ đậm cạnh nhau để chọn; hàng có dấu \"đang dùng\" là độ đậm mọi component đang vẽ.",
+    "iconSetIntro": "Phosphor Icons (MIT). Ba độ đậm cạnh nhau để chọn; hàng có dấu \"đang dùng\" là độ đậm mọi component đang vẽ. Biểu tượng credit dùng cho Xèng.",
     "iconWeights": {
       "regular": "Thường",
       "bold": "Đậm",
@@ -252,7 +253,8 @@
       "surface": "Bề mặt",
       "glow": "Phát sáng",
       "size": "Cỡ",
-      "state": "Trạng thái"
+      "state": "Trạng thái",
+      "zone": "Vùng"
     },
     "code": "Tham số tương ứng",
     "registry": "Sổ đăng ký component",
@@ -260,6 +262,8 @@
     "registryColumns": ["Tên React", "Class CSS", "Tham số", "Tiêu chí"],
     "headingSample": "Hộp thư",
     "textSample": "Tiệm mở cửa tới 23:00 tối nay.",
+    "subtitleSpeaker": "Chủ tiệm",
+    "subtitleSample": "Mời bạn chọn một máy đang trống.",
     "selectLabel": "Chất lượng",
     "selectOptions": ["Thấp", "Vừa", "Cao"],
     "switchLabel": "Nhạc nền trong tiệm",
@@ -294,6 +298,130 @@
       "recoveryTitle": "Đang dựng lại đồ hoạ",
       "recoveryBody": "Trình duyệt vừa mất ngữ cảnh WebGL. Tài khoản và phiên thuê máy vẫn giữ nguyên.",
       "recoveryCaption": "Mất WebGL: lớp khôi phục nằm trên mọi thứ"
+    },
+    "hud": {
+      "title": "Khung vùng HUD",
+      "intro": "Năm vùng cố định của HUD người chơi. Mỗi vùng mở, gọn hoặc ẩn; vùng ẩn không chiếm chỗ và không nhận focus. Khung bên trái là màn rộng, khung bên phải là màn 390px.",
+      "label": "HUD người chơi",
+      "wide": "Màn rộng",
+      "narrow": "Màn 390px",
+      "zones": {
+        "status": "status",
+        "context-action": "context-action",
+        "launcher": "launcher",
+        "state-bar": "state-bar",
+        "notices": "notices"
+      },
+      "states": {
+        "expanded": "Mở",
+        "compact": "Gọn",
+        "hidden": "Ẩn"
+      },
+      "time": "21:40",
+      "shop": "Tiệm Ánh Neon",
+      "coinsLabel": "Xèng",
+      "coins": "1.250",
+      "mailbox": "Hộp thư",
+      "toggleZone": "Đổi trạng thái vùng",
+      "openLauncher": "Mở thanh ứng dụng",
+      "launcher": {
+        "bag": "Nhân vật",
+        "friends": "Bạn bè",
+        "chat": "Chat",
+        "gear": "Cài đặt"
+      },
+      "action": "Thuê máy 07",
+      "rentLeft": "42:10",
+      "machineScreen": "Màn hình máy",
+      "endSession": "Kết thúc phiên",
+      "noticesLabel": "Thông báo",
+      "noticeClose": "Đóng thông báo",
+      "noticeSamples": ["Không kết nối được phòng", "Còn 10 phút giờ thuê", "Linh vừa vào tiệm"]
+    },
+    "settings": {
+      "title": "Bảng Cài đặt",
+      "intro": "Hộp thoại cỡ xl ghép từ điều hướng nhóm và dòng cài đặt. Đổi là áp ngay, không có nút Lưu; khôi phục mặc định chỉ chạm nhóm đang mở và hoàn tác được tại chỗ.",
+      "dialogTitle": "Cài đặt",
+      "close": "Đóng cài đặt",
+      "open": "Mở bảng Cài đặt",
+      "groupsLabel": "Nhóm cài đặt",
+      "lockedLabel": "Sau",
+      "groups": {
+        "graphics": {
+          "label": "Đồ hoạ",
+          "description": "Áp ngay khi đổi, lưu trên thiết bị này."
+        },
+        "interface": {
+          "label": "Giao diện",
+          "description": "Trạng thái từng vùng HUD khi vào game, lưu trên thiết bị này."
+        },
+        "audio": {
+          "label": "Âm thanh"
+        },
+        "controls": {
+          "label": "Điều khiển"
+        },
+        "voice": {
+          "label": "Micro và giọng"
+        },
+        "sharing": {
+          "label": "Màn hình và chia sẻ"
+        },
+        "privacy": {
+          "label": "Riêng tư"
+        },
+        "notices": {
+          "label": "Thông báo"
+        }
+      },
+      "rows": {
+        "quality": {
+          "label": "Mức chất lượng",
+          "description": "Thấp chạy mượt trên máy yếu"
+        },
+        "shadows": {
+          "label": "Bóng tiếp đất",
+          "description": "Tắt để nhẹ máy"
+        },
+        "status": {
+          "label": "Thanh trạng thái",
+          "description": "Tên, cấp và số Xèng ở góc trên"
+        },
+        "launcher": {
+          "label": "Lối mở nhanh",
+          "description": "Hộp thư, bạn bè, túi đồ và cài đặt"
+        },
+        "notices": {
+          "label": "Thông báo nhanh",
+          "description": "Không ẩn được để không lỡ tin quan trọng"
+        }
+      },
+      "values": {
+        "low": "Thấp",
+        "medium": "Vừa",
+        "high": "Cao",
+        "on": "Bật",
+        "off": "Tắt",
+        "expanded": "Mở",
+        "compact": "Gọn",
+        "hidden": "Ẩn"
+      },
+      "reset": "Khôi phục mặc định ({count})",
+      "atDefault": "Đang ở mặc định",
+      "resetDone": "Đã khôi phục {count} cài đặt về mặc định.",
+      "undo": "Hoàn tác",
+      "confirmTitle": "Khôi phục {group} về mặc định?",
+      "confirmBody": "Các cài đặt dưới đây trở về mặc định. Các nhóm khác giữ nguyên.",
+      "confirmCaption": "Thay đổi sẽ áp",
+      "confirmEmpty": "Không có gì để khôi phục",
+      "confirmColumns": {
+        "name": "Cài đặt",
+        "current": "Hiện tại",
+        "default": "Mặc định"
+      },
+      "cancel": "Huỷ",
+      "confirm": "Khôi phục",
+      "cancelLabel": "Huỷ khôi phục"
     }
   }
 }

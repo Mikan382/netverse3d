@@ -2,7 +2,7 @@ requirements:
   - id: REQ-001
     title: Đăng ký và đăng nhập bằng tài khoản
     description: Người dùng tạo tài khoản, đăng nhập và duy trì phiên làm việc an toàn.
-    status: accepted
+    status: implemented
     priority: must
     milestone: M1
     area: identity
@@ -17,7 +17,7 @@ requirements:
     sources: [mentor-brief, mentor-architecture-full]
   - id: REQ-003
     title: Tạo và chỉnh nhân vật
-    description: Người chơi có thể tạo và chỉnh nhân vật trên bộ xương chung, chọn tóc, áo, quần, giày và tối đa một phụ kiện. M1 có năm mẫu cho mỗi nhóm cùng lựa chọn không dùng; khi không dùng áo, quần hoặc giày tùy chỉnh, nhân vật vẫn có lớp trang phục cơ bản kín đáo. Màu chọn từ bảng cố định. Tài khoản đổi nhân vật tự do và lưu công thức server-side trong module hồ sơ nhân vật của Identity. Khách dùng nhân vật mặc định; tài khoản có thể bỏ qua tạo nhân vật để dùng mặc định và mở lại màn tạo hoặc chỉnh sửa từ bảng tài khoản. Người đã đăng nhập xem được hồ sơ công khai của người chơi khác từ nhân vật hoặc danh sách trong tiệm; M1 cho phép dùng room giả để nghiệm thu luồng. Mở khóa món theo REQ-057, tìm người theo ID và kết bạn không thuộc đợt đầu.
+    description: Người chơi có thể tạo và chỉnh nhân vật trên bộ xương chung, chọn tóc, áo, quần, giày và tối đa một phụ kiện. M1 có năm mẫu cho mỗi nhóm cùng lựa chọn không dùng; khi không dùng áo, quần hoặc giày tùy chỉnh, nhân vật vẫn có lớp trang phục cơ bản kín đáo. Màu chọn từ bảng cố định. Tài khoản đổi nhân vật tự do và lưu công thức server-side trong module hồ sơ nhân vật của Identity. Khách dùng nhân vật mặc định; tài khoản có thể bỏ qua tạo nhân vật để dùng mặc định và mở lại màn tạo hoặc chỉnh sửa từ bảng tài khoản. Người đã đăng nhập xem được hồ sơ công khai của người chơi khác, gồm tên hiển thị, username theo REQ-070 và nhân vật, từ nhân vật hoặc danh sách trong tiệm; M1 cho phép dùng room giả để nghiệm thu luồng. Mở khóa món theo REQ-057, tìm người theo ID và kết bạn không thuộc đợt đầu.
     status: accepted
     priority: must
     milestone: M1
@@ -113,7 +113,7 @@ requirements:
     sources: [mentor-brief, mentor-architecture-lite, team-decision]
   - id: REQ-015
     title: Duyệt tiệm và nội dung
-    description: Quản trị viên duyệt tiệm và xử lý nội dung vi phạm.
+    description: Quản trị viên hậu kiểm tiệm và xử lý nội dung vi phạm. Tiệm mở cửa ngay khi đủ điều kiện thuê đất và license, không chờ duyệt trước. Quản trị viên xem danh sách tiệm, ẩn hoặc khóa tiệm vi phạm kèm lý do, mọi thao tác có dấu vết. Khi tiệm bị khóa, tiệm không nhận khách mới; phiên thuê đang chạy bị khóa máy và chốt phần đã dùng theo ADR-0049, khách được báo; số dư Xèng của khách tại tiệm giữ nguyên và dùng lại được khi tiệm mở lại.
     status: accepted
     priority: should
     milestone: M4
@@ -145,8 +145,8 @@ requirements:
     sources: [mentor-brief, mentor-architecture-full, mentor-demo]
   - id: REQ-019
     title: Từ 100 người trở lên trong một phòng
-    description: Một phòng giữ được tối thiểu 100 người chơi ổn định; game server mở rộng được theo chiều ngang.
-    status: draft
+    description: Một phòng giữ ổn định ít nhất 100 người chơi thật; tiệm đông hơn thì mở thêm bản sao song song của tiệm. Game server mở rộng được theo chiều ngang. Ngưỡng đạt đo trên pod giới hạn tài nguyên theo ADR-0067 mục 12.
+    status: accepted
     priority: should
     milestone: M5
     area: game
@@ -201,7 +201,7 @@ requirements:
     sources: [mentor-architecture-full, team-decision]
   - id: REQ-026
     title: Triển khai production trên Kubernetes
-    description: Staging và production chạy trên một máy chủ dùng chung, mỗi môi trường một cụm k3d; deploy từ GitHub Actions qua OIDC, theo ADR-0037. Hệ thống có Kafka cho sự kiện và hàng đợi việc nền. Nền móng chạy local và CI ở REQ-048.
+    description: Staging và production chạy trên một máy chủ dùng chung, mỗi môi trường một cụm k3d; deploy từ GitHub Actions qua OIDC, theo ADR-0037. Hệ thống có Kafka cho sự kiện; việc nền định kỳ chạy ở `workers/jobs` bằng pg-boss theo ADR-0063. Nền móng chạy local và CI ở REQ-048.
     status: accepted
     priority: must
     milestone: M8
@@ -542,4 +542,52 @@ requirements:
     priority: should
     milestone: M3
     area: notification
+    sources: [team-decision]
+  - id: REQ-069
+    title: Trang mở đầu và chuyển tiếp vào game
+    description: Trang mở đầu giới thiệu Netverse bằng cảnh thật của game, hiện lần đầu trên mỗi trình duyệt hoặc thiết bị và khi người chơi chủ động quay lại. Khi chuẩn bị vào game có đoạn trình diễn, thời lượng là cấu hình, khởi tạo 15 giây. Trình diễn và trạng thái game sẵn sàng độc lập nhau; bỏ qua trình diễn không có nghĩa là game đã sẵn sàng. Người chơi đã bỏ qua thì tự vào game khi sẵn sàng; chưa bỏ qua thì hiện nút vào game khi sẵn sàng và chờ người chơi chọn, kể cả khi trình diễn đã hết. Trình diễn hết trước khi game sẵn sàng thì giữ màn tải có cảnh chuyển động nhẹ. Khởi tạo lỗi thì giải thích, cho thử lại hoặc về trang mở đầu, không bắt đăng nhập lại. Âm thanh mặc định tắt. Thiết bị không giữ được 30 khung hình ở phân vị 5% theo ADR-0017 thì xem video quay sẵn của cùng cảnh. Cảnh chọn sau bản xem thử từ bốn nguồn khu mẫu đầu tiên, tiệm mẫu bên trong, đi từ phố vào tiệm và hai tháp điểm nhấn.
+    status: accepted
+    priority: should
+    milestone: M2
+    area: web-3d
+    sources: [team-decision]
+  - id: REQ-070
+    title: Username duy nhất làm ID người chơi
+    description: Mỗi tài khoản có một username duy nhất do người chơi tự chọn trước khi vào game, dài 3–20 ký tự gồm a-z, 0-9, dấu chấm và gạch dưới, bắt đầu bằng chữ, không phân biệt hoa thường, có danh sách tên cấm cấu hình được. Tài khoản đã có được hỏi ở lần đăng nhập tới; luồng đăng ký của REQ-001 không đổi. Username đổi được, mỗi lần cách nhau số ngày cấu hình, khởi tạo 30; tên cũ được giữ trong cùng khoảng đó. Hồ sơ công khai hiện username; trong room realtime người chơi được định danh bằng id tài khoản không đổi, theo ADR-0069.
+    status: accepted
+    priority: must
+    milestone: M1
+    area: identity
+    sources: [team-decision]
+  - id: REQ-071
+    title: HUD người chơi theo vùng và theo trạng thái
+    description: Khi chơi, giao diện 2D chia thành các vùng cố định, mỗi vùng trả lời một câu hỏi và chỉ một nguồn trạng thái ghi vào. Đợt đầu có bốn vùng. Thẻ trạng thái hiện giờ, tiệm đang đứng, số Xèng và lối tắt tới hộp thư, tài khoản. Gợi ý hành động hiện phím và nhãn của hành động mà vật gần nhất khai, dùng chung cho máy, sofa, TV, quầy và các vật về sau. Thanh mở ứng dụng là cửa vào chung cho nhân vật, bạn bè, chat, hộp thư, cài đặt. Thanh theo trạng thái đổi theo việc người chơi đang làm, ví dụ đang ngồi máy thì có giờ thuê còn lại và nút kết thúc phiên. Vùng nào hiện tuỳ trạng thái người chơi; thông báo nhanh có vùng riêng, không che vùng khác ở màn 390px. Người chơi thu gọn hoặc mở rộng từng vùng ngay trên vùng đó, ẩn được các vùng không thiết yếu, và bật chế độ ẩn toàn bộ HUD để chụp ảnh hoặc trình diễn; gợi ý hành động không ẩn được khi còn vật để tương tác, thanh theo trạng thái không ẩn được khi đang thuê máy. Trạng thái mở, gọn, ẩn của từng vùng được nhớ trên thiết bị. Bản đồ nhỏ và theo dõi nhiệm vụ không thuộc đợt đầu. Theo ADR-0070.
+    status: accepted
+    priority: must
+    milestone: M1
+    area: ui
+    sources: [team-decision]
+  - id: REQ-072
+    title: Bảng cài đặt người chơi theo nhóm
+    description: Người chơi mở bảng Cài đặt trong lúc chơi, game vẫn chạy phía sau. Bảng chia theo nhóm; đợt đầu có Đồ hoạ và Giao diện, các nhóm Âm thanh, Điều khiển và các nhóm của REQ-065 gắn vào cùng khung khi có tính năng. Mỗi cài đặt có nhãn, mô tả ngắn và ô điều khiển hợp với kiểu giá trị của nó. Thay đổi áp ngay, không có nút Lưu; thay đổi có thể làm khó thao tác tiếp thì cho hoàn tác. Mỗi nhóm có khôi phục mặc định. Cài đặt lưu trên thiết bị, trừ những cài đặt REQ-065 lưu theo tài khoản; giá trị lưu hỏng hoặc không còn hợp lệ thì dùng mặc định. Bảng dùng được trên màn 390px. Theo ADR-0071.
+    status: accepted
+    priority: must
+    milestone: M1
+    area: ui
+    sources: [team-decision]
+  - id: REQ-073
+    title: Thư viện hành động nhân vật và cảnh duyệt
+    description: Thư viện 3D có một danh mục dùng chung để nhóm kiểm duyệt hành động và biểu cảm của nhân vật. Danh mục bao quát di chuyển, lên xuống bậc và phương tiện, mở đóng cửa, thao tác bàn máy, giao tiếp, nhận cầm đặt đồ, ăn uống, khu chờ, quầy phục vụ, console và billiard. Mỗi hành động có mã ổn định, nguồn tài sản, nhân vật và vật thể phù hợp, cảnh đối chiếu, lỗi cần sửa và trạng thái duyệt. Người duyệt phát, tạm dừng, soi từng khung hình và xem nhiều góc. Hành động chỉ sẵn sàng tích hợp sau khi đạt kiểm kỹ thuật và được duyệt bằng mắt trong cảnh sử dụng với bằng chứng kèm theo. Việc tích hợp hành động vào gameplay, đồng bộ phòng, quyền vận hành và giao dịch tuân theo các yêu cầu nghiệp vụ tương ứng.
+    status: accepted
+    priority: should
+    milestone: M5
+    area: game-assets
+    sources: [team-decision]
+  - id: REQ-074
+    title: Giao diện và thoại NPC đa ngôn ngữ trên Web 3D và PWA
+    description: Người chơi dùng Web 3D và PWA bằng Tiếng Việt hoặc English. Trong Cài đặt của HUD, họ đổi ngôn ngữ giao diện và giọng thoại NPC, bật hoặc tắt phụ đề. Giao diện đổi khi gói chữ sẵn sàng và giữ cảnh, kết nối phòng cùng phiên đang chơi. Gói ngôn ngữ và clip thoại tải theo nhu cầu. Giọng mặc định theo giao diện và có thể chọn riêng. Phụ đề mặc định bật và theo giao diện. Câu đang phát giữ giọng đã bắt đầu, câu tiếp theo dùng lựa chọn mới. Mốc đầu có một lời chào NPC cố định được thu bằng cả hai ngôn ngữ trong một tiệm mẫu. Lựa chọn nhớ trên thiết bị theo REQ-072. Trang báo mất mạng của PWA dùng lựa chọn đã lưu khi đọc được. Vòng đời gói và cách thêm ngôn ngữ theo ADR-0072.
+    status: accepted
+    priority: should
+    milestone: M1
+    area: web-3d
     sources: [team-decision]

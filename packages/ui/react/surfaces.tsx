@@ -72,6 +72,7 @@ export type DialogProps = DialogVariants &
     closeLabel: string;
     onClose: () => void;
     busy?: boolean;
+    actions?: ReactNode;
     children: ReactNode;
   };
 
@@ -83,6 +84,7 @@ export function Dialog({
   closeLabel,
   onClose,
   busy = false,
+  actions,
   size,
   className,
   children,
@@ -99,15 +101,16 @@ export function Dialog({
       {...native}
       ref={ref}
       className={classNames('nv-modal', className)}
-      data-size={size === 'lg' ? 'lg' : undefined}
+      data-size={size === 'md' ? undefined : size}
       aria-labelledby={titleId}
       onKeyDown={(event: KeyboardEvent) => event.stopPropagation()}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (closesOnCancel(busy)) onClose();
       }}
-      onClose={() => {
-        if (open) onClose();
+      onClose={(event) => {
+        if (event.target === event.currentTarget && open) onClose();
       }}
     >
       {open && (
@@ -134,6 +137,7 @@ export function Dialog({
           }
         >
           {children}
+          {actions !== undefined && <div className="nv-dialog__actions">{actions}</div>}
         </Panel>
       )}
     </dialog>

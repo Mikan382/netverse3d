@@ -308,6 +308,8 @@
       import * as THREE from 'three';
       import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+      import { buildTower, disposeTower } from '../runtime/tower-assembly.mjs';
       import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
       import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
       import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -327,10 +329,11 @@
       import { applyLighting, lightingFor } from '../runtime/lighting.mjs';
       import { TOWER_EXAMPLES, MIDRISE_EXAMPLES, towerPlan } from '../runtime/tower-plan.mjs';
       import { PARK_EXHIBIT } from '../runtime/park-look.mjs';
-      import { HOUSE_EXAMPLE_BLOCK } from '../runtime/house-plan.mjs';
+      import { HOUSE_CORNER_BLOCK, HOUSE_EXAMPLE_BLOCK } from '../runtime/house-plan.mjs';
       import { streetPlan } from '../runtime/street-look.mjs';
       import { REFERENCE_MATERIALS } from '../runtime/lighting-bench.mjs';
       import { kitAnchors, paletteRows } from '../runtime/shop-look.mjs';
+      import { kitFacadeTexture } from '../runtime/facade-look.mjs';
       import { kitLightmap, previewKitFiles, shopMaterials } from '../runtime/three-shop.mjs';
       import { createContactShadowMaterial } from '../runtime/contact-shadow.mjs';
       import { legendTextures } from '../runtime/keyboard-legends.mjs';
@@ -340,8 +343,29 @@
       const $ = (id) => document.getElementById(id);
       const UP = new THREE.Vector3(0, 1, 0);
       const HOUSE_GRAYBOX_NAME = 'Nhà ống hoàn chỉnh — khối xám #181';
+      const HOUSE_MATERIAL_NAME = 'Nhà ống hoàn chỉnh — vật liệu #181';
+      const HOUSE_CORNER_NAME = 'Nhà góc quay west — khối xám #181';
+      const HOUSE_REVIEW_NAMES = [HOUSE_GRAYBOX_NAME, HOUSE_MATERIAL_NAME, HOUSE_CORNER_NAME];
       const grayboxMaterial = new THREE.MeshStandardMaterial(REFERENCE_MATERIALS.probe_gray_a);
       const SETS = {
+        'Ba kiểu mặt tiền': [
+          ['tower_facade_a', [-6, 0, 0], 0],
+          ['tower_facade_b', [0, 0, 0], 0],
+          ['tower_facade_c', [6, 0, 0], 0],
+          ['player', [-2.4, 0, -1.2], 0],
+        ],
+        'Mặt tiền kính': [
+          ['tower_facade_a', [0, 0, 0], 0],
+          ['player', [3, 0, -1], 0],
+        ],
+        'Mặt tiền cửa sổ lõm': [
+          ['tower_facade_b', [0, 0, 0], 0],
+          ['player', [3, 0, -1], 0],
+        ],
+        'Mặt tiền lam dọc': [
+          ['tower_facade_c', [0, 0, 0], 0],
+          ['player', [3, 0, -1], 0],
+        ],
         'Ba toà nhà tầm trung': [
           ...MIDRISE_EXAMPLES.flatMap((recipe) =>
             towerPlan(recipe).map((placement) => [...placement, recipe.palette]),
@@ -578,11 +602,21 @@
           ['player', [0.5, 0.15, 0], 0],
         ],
         'Hai tháp điểm nhấn': [
-          ['crescent_podium_a', [-34, 0, 0], 0],
-          ['crescent_shaft_a', [-34, 4.45, 0], 0],
-          ['bundled_podium_a', [34, 0, 0], 0],
-          ['bundled_shaft_a', [34, 4.45, 0], 0],
-          ['player', [-34, 0.36, 18], Math.PI],
+          ['crescent_podium_a', [-60, 0, 0], 0],
+          ['crescent_shaft_a', [-60, 4.45, 0], 0],
+          ['bundled_podium_a', [60, 0, 0], 0],
+          ['bundled_shaft_a', [60, 4.45, 0], 0],
+          ['player', [-60, 0.36, 37], Math.PI],
+        ],
+        'Tháp Vành Mây': [
+          ['crescent_podium_a', [0, 0, 0], 0],
+          ['crescent_shaft_a', [0, 4.45, 0], 0],
+          ['player', [2, 0.36, 37], Math.PI],
+        ],
+        'Tháp Nhịp Trời': [
+          ['bundled_podium_a', [0, 0, 0], 0],
+          ['bundled_shaft_a', [0, 4.45, 0], 0],
+          ['player', [2, 0.36, 45], Math.PI],
         ],
         'Chân tháp Vành Mây': [
           ['crescent_podium_a', [0, 0, 0], 0],
@@ -750,6 +784,11 @@
         ...streetPlan(HOUSE_EXAMPLE_BLOCK).map(({ part, position, yaw }) => [part, position, yaw]),
         ['player', [-10, 0.15, 2.5], Math.PI],
       ];
+      SETS[HOUSE_MATERIAL_NAME] = SETS[HOUSE_GRAYBOX_NAME];
+      SETS[HOUSE_CORNER_NAME] = [
+        ...streetPlan(HOUSE_CORNER_BLOCK).map(({ part, position, yaw }) => [part, position, yaw]),
+        ['player', [-10, 0.15, 2.5], Math.PI],
+      ];
 
       const canvas = $('gl');
       let renderer;
@@ -887,6 +926,13 @@
       let decal = null;
       const roadsignDecals = {};
       const vacantNotice = vacancyNoticeMaterial(THREE);
+      const reviewMode = new URLSearchParams(location.search).get('look');
+      const reviewMaterial =
+        reviewMode === 'graybox'
+          ? new THREE.MeshStandardMaterial({ color: '#a8a8a8', roughness: 1, metalness: 0 })
+          : reviewMode === 'silhouette'
+            ? new THREE.MeshBasicMaterial({ color: '#000000', toneMapped: false, fog: false })
+            : null;
 
       function roadsignDecalMaterial(name) {
         if (roadsignDecals[name]) return roadsignDecals[name];
@@ -985,6 +1031,7 @@
             shopMaterials(THREE, recipes[state.recipeId], rows, {
               glowBoost: kitGlowBoost(file, state.glow),
               lightmap: kitLightmap(gltf.scene),
+              facade: kitFacadeTexture(gltf.scene),
               lightmapIntensity: state.ao ? 1 : 0,
               legends,
             }),
@@ -995,6 +1042,7 @@
           const set = shopMaterials(THREE, recipes[recipe.palette], rows, {
             glowBoost: kitGlowBoost('tower-parts.glb', state.glow),
             lightmap: kitLightmap(kits['tower-parts.glb'].scene),
+            facade: kitFacadeTexture(kits['tower-parts.glb'].scene),
             lightmapIntensity: state.ao ? 1 : 0,
             legends,
           });
@@ -1028,11 +1076,13 @@
             if (name === 'contact_shadow_a') {
               mesh.material = shadowMaterial;
               mesh.position.y += 0.012;
+            } else if (file === 'landmark-parts.glb' && reviewMaterial) {
+              mesh.material = reviewMaterial;
             } else if (matName === 'decal' && name.startsWith('roadsign_')) {
               mesh.material = roadsignDecalMaterial(name);
             } else if (matName === 'decal' && name === 'notice_a') {
               mesh.material = vacantNotice;
-            } else {
+            } else if (file !== 'credit-coin.glb') {
               mesh.material = set[matName] ?? set.surface;
             }
             mesh.frustumCulled = false;
@@ -1183,7 +1233,7 @@
           clone.rotation.y = yaw;
           if (
             state.selection.kind === 'set' &&
-            state.selection.name === HOUSE_GRAYBOX_NAME &&
+            [HOUSE_GRAYBOX_NAME, HOUSE_CORNER_NAME].includes(state.selection.name) &&
             /^(shopfront|storey|roof|house_body|house_roof)_/.test(name)
           )
             clone.traverse((object) => {
@@ -1217,9 +1267,9 @@
       const query = new URLSearchParams(location.search);
 
       function frame(view, keepZoom = false) {
-        const houseGraybox =
-          state.selection.kind === 'set' && state.selection.name === HOUSE_GRAYBOX_NAME;
-        if (houseGraybox) {
+        const houseReview =
+          state.selection.kind === 'set' && HOUSE_REVIEW_NAMES.includes(state.selection.name);
+        if (houseReview) {
           actor.scene.position.set(
             ...({
               back: [-10, 0, -7.5],
@@ -1243,8 +1293,7 @@
           iso: [0.8, 0.6, -1],
           low: [0.9, 0.25, -1],
         }[view] ?? [0.8, 0.6, -1];
-        if (state.selection.kind === 'set' && state.selection.name === HOUSE_GRAYBOX_NAME)
-          dir[2] *= -1;
+        if (houseReview) dir[2] *= -1;
         const offset = new THREE.Vector3(...dir).normalize().multiplyScalar(radius * 1.9);
         const shot =
           view === 'iso' && !focus && !query.has('zoom')
@@ -1257,7 +1306,7 @@
           controls.target.copy(centre);
           camera.position.copy(centre).add(offset);
         }
-        if (houseGraybox && view === 'low') {
+        if (houseReview && view === 'low') {
           camera.position.set(-12, 1.65, 9);
           controls.target.set(-2, 3.8, 1.85);
         }
@@ -1372,6 +1421,9 @@
           eachMaterial((material) => {
             material.wireframe = state.wire;
           });
+          kits['credit-coin.glb']?.scene.traverse((mesh) => {
+            if (mesh.isMesh) mesh.material.wireframe = state.wire;
+          });
         }
         if (name === 'ao') {
           for (const set of Object.values(materialSets))
@@ -1409,6 +1461,11 @@
       }
       show();
       if (query.get('view')) frame(query.get('view'));
+      if (reviewMode === 'silhouette') {
+        lightingHandle.update({ background: '#ffffff' });
+        floor.visible = false;
+        grid.visible = false;
+      }
 
       const clock = new THREE.Clock();
       renderer.setAnimationLoop(() => {

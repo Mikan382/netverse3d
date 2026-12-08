@@ -172,7 +172,7 @@
       "className": "nv-modal",
       "uses": [],
       "props": {
-        "size": ["md", "lg"]
+        "size": ["md", "lg", "xl"]
       },
       "criteria": ["T5", "L1", "L2"],
       "demo": "dialog"
@@ -229,6 +229,16 @@
       "className": "nv-text",
       "criteria": ["K1", "N3"],
       "demo": "text"
+    },
+    {
+      "id": "subtitle",
+      "kind": "component",
+      "react": "Subtitle",
+      "className": "nv-subtitle",
+      "uses": ["text"],
+      "props": {},
+      "criteria": ["N1", "N5"],
+      "demo": "subtitle"
     },
     {
       "id": "select",
@@ -339,6 +349,26 @@
       "props": {},
       "criteria": ["K3", "K4"],
       "demo": "tabs"
+    },
+    {
+      "id": "group-nav",
+      "kind": "component",
+      "react": "GroupNav",
+      "className": "nv-group-nav",
+      "uses": [],
+      "props": {},
+      "criteria": ["K3", "K4", "T2"],
+      "demo": "group-nav"
+    },
+    {
+      "id": "setting-row",
+      "kind": "component",
+      "react": "SettingRow",
+      "className": "nv-setting-row",
+      "uses": [],
+      "props": {},
+      "criteria": ["K1", "K4"],
+      "demo": "setting-row"
     },
     {
       "id": "segmented-control",
@@ -592,6 +622,29 @@
       "className": "nv-tile",
       "criteria": ["P7"],
       "demo": "tile"
+    },
+    {
+      "id": "hud-frame",
+      "kind": "component",
+      "react": "HudFrame",
+      "className": "nv-hud",
+      "uses": [],
+      "props": {},
+      "criteria": ["L1", "L2", "N5", "H3"],
+      "demo": "hud"
+    },
+    {
+      "id": "hud-zone",
+      "kind": "component",
+      "react": "HudZone",
+      "className": "nv-hud-zone",
+      "uses": [],
+      "props": {
+        "zone": ["status", "context-action", "launcher", "state-bar", "notices"],
+        "state": ["expanded", "compact", "hidden"]
+      },
+      "criteria": ["K3", "K4", "L1"],
+      "demo": "hud"
     },
     {
       "id": "dialog-panel",

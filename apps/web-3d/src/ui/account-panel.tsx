@@ -1,24 +1,24 @@
 import { Alert, Button, Dialog, Text, TextField, TextLink } from '@netverse/ui/react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { vi } from './text/vi.ts';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useUiLocale } from './text/locale-provider.tsx';
+import type { Messages } from './text/message-types.ts';
 import styles from './account-panel.module.css';
 
 type Mode = 'login' | 'register' | 'verify' | 'forgot' | 'reset';
 type Fields = { email: string; password: string; code: string; displayName: string };
 type Actions = Record<Mode, (fields: Fields) => Promise<unknown>>;
 
-type Props = {
-  desktopActive: boolean;
+export type AccountPanelProps = {
   checking: boolean;
   account: { label: string } | null;
   sessionError: string | null;
   actions: Actions;
   resend: (email: string) => Promise<unknown>;
   logout: () => Promise<void>;
-  children?: ReactNode;
 };
 
-const text = vi.account;
+type AccountMessages = Messages['account'];
+type AccountNotice = keyof AccountMessages['notices'];
 const nextMode: Record<Exclude<Mode, 'login'>, Mode> = {
   register: 'verify',
   verify: 'login',
@@ -26,37 +26,38 @@ const nextMode: Record<Exclude<Mode, 'login'>, Mode> = {
   reset: 'login',
 };
 
-function messageFor(error: unknown) {
-  const code = error instanceof Error ? error.message : '';
+function messageFor(code: string, text: AccountMessages) {
+  if (code === 'logoutError' || code === 'logoutNotSaved') return text[code];
   return Object.hasOwn(text.errors, code)
-    ? text.errors[code as keyof typeof text.errors]
+    ? text.errors[code as keyof AccountMessages['errors']]
     : text.errors['CLIENT.UNAVAILABLE'];
 }
 
 export default function AccountPanel({
-  desktopActive,
   checking,
   account,
   sessionError,
   actions,
   resend,
   logout,
-  children,
-}: Props) {
+}: AccountPanelProps) {
+  const {
+    messages: { account: text },
+  } = useUiLocale();
   const formRef = useRef<HTMLFormElement>(null);
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<AccountNotice | null>(null);
 
   useEffect(() => {
     if (!open) return;
     formRef.current?.querySelector<HTMLInputElement>('[data-account-focus]')?.focus();
   }, [mode, open]);
 
-  function changeMode(next: Mode, message = '') {
+  function changeMode(next: Mode, message: AccountNotice | null = null) {
     const input = formRef.current?.querySelector<HTMLInputElement>('[name="email"]');
     if (input) setEmail(input.value.trim());
     setMode(next);
@@ -77,11 +78,11 @@ export default function AccountPanel({
     setEmail(fields.email);
     setPending(true);
     setError('');
-    setNotice('');
+    setNotice(null);
     try {
       await actions[mode](fields);
       if (mode === 'login') setOpen(false);
-      else changeMode(nextMode[mode], text.notices[mode]);
+      else changeMode(nextMode[mode], mode);
     } catch (reason) {
       if (
         mode === 'login' &&
@@ -90,7 +91,7 @@ export default function AccountPanel({
       ) {
         changeMode('verify');
       }
-      setError(messageFor(reason));
+      setError(reason instanceof Error && reason.message ? reason.message : 'CLIENT.UNAVAILABLE');
     } finally {
       setPending(false);
     }
@@ -100,12 +101,12 @@ export default function AccountPanel({
     if (pending) return;
     setPending(true);
     setError('');
-    setNotice('');
+    setNotice(null);
     try {
       await resend(email);
-      setNotice(text.notices.register);
+      setNotice('register');
     } catch (reason) {
-      setError(messageFor(reason));
+      setError(reason instanceof Error && reason.message ? reason.message : 'CLIENT.UNAVAILABLE');
     } finally {
       setPending(false);
     }
@@ -115,7 +116,7 @@ export default function AccountPanel({
     setEmail('');
     setMode('login');
     setError('');
-    setNotice('');
+    setNotice(null);
     setOpen(true);
     setPending(true);
     try {
@@ -123,8 +124,8 @@ export default function AccountPanel({
     } catch (reason) {
       setError(
         reason instanceof Error && reason.message === 'CLIENT.LOGOUT_NOT_SAVED'
-          ? text.logoutNotSaved
-          : text.logoutError,
+          ? 'logoutNotSaved'
+          : 'logoutError',
       );
     } finally {
       setPending(false);
@@ -136,11 +137,7 @@ export default function AccountPanel({
 
   return (
     <>
-      <div
-        className={`${styles.accountBar} ${desktopActive ? styles.duringSeat : ''}`}
-        role="group"
-        aria-label={text.accountLabel}
-      >
+      <div className={styles.account} role="group" aria-label={text.accountLabel}>
         {account && (
           <Text as="span" variant="meta" className={styles.accountName}>
             {account.label}
@@ -159,14 +156,13 @@ export default function AccountPanel({
             state={checking ? 'pending' : 'idle'}
             onClick={() => {
               changeMode('login');
-              if (sessionError) setError(messageFor(new Error(sessionError)));
+              if (sessionError) setError(sessionError);
               setOpen(true);
             }}
           >
             {checking ? text.checking : text.actions.login}
           </Button>
         )}
-        {children}
       </div>
       <Dialog
         open={open}
@@ -230,8 +226,8 @@ export default function AccountPanel({
               readOnly={pending}
             />
           )}
-          {error && <Alert tone="error">{error}</Alert>}
-          {notice && <Alert tone="info">{notice}</Alert>}
+          {error && <Alert tone="error">{messageFor(error, text)}</Alert>}
+          {notice && <Alert tone="info">{text.notices[notice]}</Alert>}
           <Button type="submit" size="lg" block state={pending ? 'pending' : 'idle'}>
             {pending ? text.processing : text.actions[mode]}
           </Button>
